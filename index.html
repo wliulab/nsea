@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
+<title>NSEA — Nutrient Set Enrichment Analysis v1.7</title>
+<style>
+  :root {
+    --ink: #000000; --paper: #FAF9F3; --card: #ECE9E2;
+    --wsu-green: #0C5449; --wsu-green-med: #28685D; --wsu-green-light: #4A8075;
+    --wsu-gold: #FFCC33; --wsu-gold-light: #FEE4A2;
+    --accent: #0C5449;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Lato", "Liberation Sans", Arimo, Arial, sans-serif;
+    background: var(--paper); color: var(--ink); line-height: 1.45;
+  }
+  header { background: var(--wsu-green); color: #fff; padding: 22px 28px; border-bottom: 4px solid var(--wsu-gold); }
+  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: 0.3px; font-weight: 900; }
+  header p { margin: 0; opacity: 0.85; font-size: 14px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 28px 60px; }
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .card {
+    background: #fff; border: 1px solid #ddd8cc; border-top: 3px solid var(--wsu-green);
+    border-radius: 10px;
+    padding: 16px 18px; flex: 1 1 320px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 16px; color: var(--wsu-green); }
+  .drop {
+    border: 2px dashed #9ebbb6; border-radius: 8px; padding: 22px 12px;
+    text-align: center; cursor: pointer; background: var(--paper); font-size: 14px;
+  }
+  .drop.hover { border-color: var(--wsu-green); background: #eef4f2; }
+  .drop input { display: none; }
+  .fileinfo { font-size: 13px; margin-top: 8px; color: #444; }
+  button {
+    font: inherit; border: 0; border-radius: 7px; padding: 9px 16px;
+    background: var(--wsu-green); color: #fff; cursor: pointer; margin: 6px 8px 0 0;
+  }
+  button:hover { background: var(--wsu-green-med); }
+  button.secondary { background: var(--wsu-green-light); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  label.param { display: block; font-size: 13px; margin: 8px 0 2px; }
+  select, input[type=number] {
+    font: inherit; padding: 5px 8px; border: 1px solid #9ebbb6; border-radius: 6px; width: 130px;
+  }
+  .status { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .status.err { color: #c22; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: #fff; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid #e8e3d8; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--wsu-green); color: #fff; cursor: pointer; user-select: none; position: sticky; top: 0; }
+  th:hover { background: var(--wsu-green-med); }
+  tr.clickable:hover { background: #fff5d6; cursor: pointer; }
+  tr.selected { background: var(--wsu-gold-light); }
+  .sig { font-weight: 700; }
+  .pos { color: #b06a00; } .neg { color: #0C5449; }
+  .le { text-align: left; font-size: 12px; max-width: 420px; }
+  .plotcard { background: #fff; border: 1px solid #ddd8cc; border-top: 3px solid var(--wsu-gold); border-radius: 10px; padding: 14px 16px; margin-top: 16px; }
+  .plotcard h2 { margin: 0 0 8px; font-size: 16px; color: var(--wsu-green); }
+  canvas { width: 100%; height: auto; display: block; }
+  .hidden { display: none; }
+  details { font-size: 13.5px; color: #333; margin-bottom: 6px; }
+  details summary { font-size: 15.5px; color: var(--wsu-green); }
+  details h3 { font-size: 14.5px; margin: 16px 0 6px; color: var(--wsu-green); }
+  details summary { cursor: pointer; font-weight: 700; margin-bottom: 6px; }
+  .excluded { font-size: 12.5px; color: #666; margin-top: 6px; }
+  a { color: var(--wsu-green); }
+  footer { background: var(--wsu-green); color: #e6efec; margin-top: 24px; }
+  footer .finner { max-width: 1180px; margin: 0 auto; padding: 20px 28px 30px; font-size: 12.5px; }
+  footer .finner a { color: var(--wsu-gold-light); }
+  .wsuwordmark svg { height: 36px; width: auto; display: block; margin-bottom: 12px; }
+  .wsuwordmark .wm0, .wsuwordmark .wm1, .wsuwordmark .wm2,
+  .wsuwordmark .wm3, .wsuwordmark .wm4, .wsuwordmark .wm6 { fill: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NSEA — Nutrient Set Enrichment Analysis <span style="font-size:16px;font-weight:400;opacity:0.8">v1.7</span></h1>
+</header>
+<main>
+
+  <div class="cards">
+    <div class="card">
+      <h2>1. Input</h2>
+      <label class="param">Input mode
+        <select id="mode">
+          <option value="gsea" selected>Ranking values (code + value, GSEA-style)</option>
+          <option value="ora">Hit list (codes only, over-representation)</option>
+        </select></label>
+      <div class="drop" id="drop">Drag &amp; drop your .rnk file here<br>
+        <span style="font-size:12px;color:#777" id="dropHint">or click to browse — three columns: nutrient name or code, coefficient (&beta;), p-value — the ranking value is calculated for you</span>
+        <input type="file" id="fileInput" accept=".rnk,.rnk.txt,.txt,.tsv">
+      </div>
+      <div class="fileinfo" id="fileInfo">No file loaded.</div>
+      <button class="secondary" id="demoBtn">Load example</button>
+      <button class="secondary" id="demoDlBtn">Download example .rnk</button>
+      <div style="margin-top:12px">
+        <label class="param"><b>Alternative:</b> paste values here (one per line: name or code, coefficient &beta;, p-value &mdash; or name + pre-computed ranking value)</label>
+        <textarea id="pasteArea" rows="6" placeholder="DHA  0.42  0.003
+SELE  -0.31  0.118
+FIBE  0.12  0.452
+..." style="width:100%;font-family:monospace;font-size:12px;padding:6px;border:1px solid #c9c2b2;border-radius:6px;"></textarea>
+        <button class="secondary" id="pasteBtn">Use pasted values</button>
+      </div>
+      <div class="status" id="parseStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Parameters</h2>
+      <label class="param">Enrichment statistic
+        <select id="wpow">
+          <option value="0" selected>classic (unweighted)</option>
+          <option value="1">weighted (p = 1, GSEA default)</option>
+        </select></label>
+      <label class="param">Permutations
+        <select id="nperm">
+          <option value="1000">1,000</option>
+          <option value="5000">5,000</option>
+          <option value="10000" selected>10,000</option>
+          <option value="50000">50,000</option>
+          <option value="100000">100,000</option>
+        </select></label>
+      <label class="param">Min set size <input type="number" id="minSize" value="3" min="2" max="20"></label>
+      <label class="param">Max set size <input type="number" id="maxSize" value="50" min="10" max="101"></label>
+      <button id="runBtn" disabled>Run NSEA</button>
+
+      <div class="status" id="runStatus"></div>
+      <h2 style="margin-top:14px">Accepted input formats &mdash; example: P226 (DHA)</h2>
+      <svg viewBox="0 0 340 226" width="100%" style="display:block;max-width:340px" role="img"
+     aria-label="Three accepted input formats shown with nutrient P226">
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555555"/>
+    </marker>
+  </defs>
+  <text x="6" y="16" font-family="Lato, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0C5449">Format 1 &mdash; name or code only (hit list)</text>
+  <text x="50" y="34" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">P226</text>
+  <line x1="69" y1="44" x2="69" y2="38" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="69" y="58" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#0C5449" text-anchor="middle">nutrient name or code</text>
+  <line x1="6" y1="76" x2="334" y2="76" stroke="#e4e0d4" stroke-width="0.8"/>
+  <text x="6" y="90" font-family="Lato, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0C5449">Format 2 &mdash; name or code + ranking value</text>
+  <text x="50" y="108" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">P226</text>
+  <text x="150" y="108" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">&#8722;2.52</text>
+  <line x1="69" y1="118" x2="69" y2="112" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="69" y="132" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#0C5449" text-anchor="middle">nutrient name or code</text>
+  <line x1="174" y1="118" x2="174" y2="112" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="174" y="132" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#a16207" text-anchor="middle">ranking value</text>
+  <line x1="6" y1="150" x2="334" y2="150" stroke="#e4e0d4" stroke-width="0.8"/>
+  <text x="6" y="164" font-family="Lato, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0C5449">Format 3 &mdash; name or code + coefficient + p-value</text>
+  <text x="50" y="182" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">P226</text>
+  <text x="150" y="182" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">&#8722;0.42</text>
+  <text x="230" y="182" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#111">0.003</text>
+  <line x1="69" y1="192" x2="69" y2="186" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="69" y="206" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#0C5449" text-anchor="middle">nutrient name or code</text>
+  <line x1="174" y1="192" x2="174" y2="186" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="174" y="206" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#a16207" text-anchor="middle">coefficient</text>
+  <line x1="174" y1="192" x2="174" y2="186" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="174" y="218" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#a16207" text-anchor="middle">(or log2 fold change)</text>
+  <line x1="249" y1="192" x2="249" y2="186" stroke="#555555" stroke-width="1" marker-end="url(#arr2)"/>
+  <text x="249" y="206" font-family="Lato, Arial, sans-serif" font-size="10" font-weight="700" fill="#6d28d9" text-anchor="middle">p-value</text>
+</svg>
+
+    </div>
+  </div>
+
+  
+
+
+
+  <div class="card hidden" id="resultsCard">
+    <h2>3. Enrichment results <span style="font-weight:400;font-size:13px" id="summary"></span></h2>
+    <button class="secondary" id="csvBtn">Download results (CSV)</button>
+    <div style="overflow-x:auto; margin-top:10px;">
+      <table id="resTable"><thead>
+        <tr>
+          <th data-k="set">Nutrient set</th><th data-k="size">Size</th>
+          <th data-k="ES">ES</th><th data-k="NES">NES</th>
+          <th data-k="p">p</th><th data-k="FDR">FDR</th>
+          <th data-k="le" style="text-align:left">Leading-edge nutrients</th>
+        </tr></thead><tbody></tbody></table>
+    </div>
+    <div class="excluded" id="excludedInfo"></div>
+  </div>
+
+  <div class="plotcard hidden" id="barCard">
+    <h2>Normalized enrichment score (NES) by nutrient set</h2>
+    <canvas id="barCanvas"></canvas>
+    <button class="secondary" id="barPngBtn">Download plot (PNG)</button>
+  </div>
+  <div class="plotcard hidden" id="esCard">
+    <h2>Running enrichment score — <span id="esSetName"></span></h2>
+    <canvas id="esCanvas"></canvas>
+    <button class="secondary" id="esPngBtn">Download plot (PNG)</button>
+    <div style="font-size:12.5px;color:#555;margin-top:6px">Bars mark leading-edge nutrients (driving the signal). Click any table row to update.</div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <details>
+      <summary>NSEA User Guidelines</summary>
+
+      <h3>Input Data</h3>
+<p>NSEA supports two methods for submitting nutrient-level statistics:</p>
+      <p style="margin-left:14px">
+      &bull; <b>Option 1:</b> Upload a .rnk file containing nutrient identifiers and corresponding ranking statistics.<br>
+      &bull; <b>Option 2:</b> Directly paste the data into the designated text box.<br>
+      <p>Each row should contain three columns: a nutrient identifier, the regression coefficient (&beta;), and the
+      p-value. NSEA automatically calculates the ranking value r = sign(&beta;) &times; [&minus;log<sub>10</sub>(p)]
+      for each nutrient. Nutrient identifiers must match the standardized codes used in the National Cancer
+      Institute's Automated Self-Administered 24-Hour Dietary Assessment Tool (ASA24) database (e.g., P226 for
+      docosahexaenoic acid [DHA] and SFAT for saturated fat) or the corresponding nutrient names provided in the
+      downloadable Nutrient Dictionary.</p>
+      <p><b>No coefficient in your output?</b> If your regression model does not report a coefficient, enter
+      <b>1</b> or <b>&minus;1</b> in the coefficient column to show the direction of the association:
+      <b>1</b> for a positive association with the outcome, <b>&minus;1</b> for a negative association. The ranking
+      magnitude is then determined by the p-value alone.</p>
+      <h3>How to Calculate the Ranking Value (r Value)</h3>
+<p>For each nutrient, perform a regression analysis to evaluate its association with the outcome of interest,
+      adjusting for relevant covariates as appropriate. For a linear regression model:</p>
+      <p style="margin-left:14px"><code>Outcome ~ Nutrient Intake + Covariates</code></p>
+      <p>Calculate the signed ranking statistic using:</p>
+      <p style="margin-left:14px"><b>r = sign(&beta;) &times; [&minus;log<sub>10</sub>(p)]</b></p>
+      <p>Where:</p>
+      <p style="margin-left:14px">
+      &bull; <b>&beta;:</b> Regression coefficient for the nutrient.<br>
+      &bull; <b>sign(&beta;):</b> Direction of the association (positive or negative).<br>
+      &bull; <b>p:</b> P-value associated with the nutrient coefficient.<br>
+      &bull; <b>&minus;log<sub>10</sub>(p):</b> Statistical significance transformed into a ranking magnitude.</p>
+      <p><b>Example:</b> If the regression coefficient is &minus;0.42 and the p-value is 0.003:
+      r = &minus;1 &times; [&minus;log<sub>10</sub>(0.003)] = &minus;2.52</p>
+      <p>If the regression output does not provide the coefficient, use <b>1</b> or <b>&minus;1</b> as &beta; to
+      show the direction of the association (positive or negative); the ranking value is then driven by the
+      p-value alone.</p>
+      <p>A positive ranking value indicates a positive association with the outcome, whereas a negative value
+      indicates a negative association. Larger absolute ranking values indicate stronger statistical evidence of association.</p>
+      <p><b>Input format:</b></p>
+      <table style="border-collapse:collapse;margin-left:14px;font-size:12px;line-height:1.3">
+        <thead><tr>
+          <th style="text-align:left;padding:1px 8px 1px 0;border-bottom:1px solid #999;font-weight:700">name or code</th>
+          <th style="text-align:left;padding:1px 4px 1px 0;border-bottom:1px solid #999;font-weight:700">coefficient (&beta;)</th>
+          <th style="text-align:left;padding:1px 0;border-bottom:1px solid #999;font-weight:700">p-value</th>
+        </tr></thead>
+        <tbody style="font-family:ui-monospace, Menlo, Consolas, monospace">
+          <tr><td style="padding:1px 8px 1px 0">DHA</td><td style="padding:1px 4px 1px 0">-0.42</td><td style="padding:1px 0">0.003</td></tr>
+          <tr><td style="padding:1px 8px 1px 0">SFAT</td><td style="padding:1px 4px 1px 0">0.31</td><td style="padding:1px 0">0.028</td></tr>
+          <tr><td style="padding:1px 8px 1px 0">P205</td><td style="padding:1px 4px 1px 0">1</td><td style="padding:1px 0">0.176</td></tr>
+        </tbody>
+      </table>
+      <p>Columns: nutrient identifier, coefficient (&beta;), p-value &mdash; separated by tabs, spaces, or commas.
+      A file with two columns (identifier and a pre-computed ranking value) is also accepted. Save the data as a
+      tab-delimited or whitespace-delimited .rnk file, or paste the columns directly into the input box.</p>
+      <p><b>Alternative input:</b> NSEA also supports nutrient identifiers without ranking values for nutrient-set
+      membership analysis. This mode does not provide directional enrichment based on regression statistics.</p>
+      <h3>Analysis Method</h3>
+<p>NSEA is a nutrient-focused enrichment analysis framework adapted from the principles of Gene Set Enrichment
+      Analysis (GSEA; Subramanian et al., 2005). Rather than evaluating individual nutrients independently, NSEA
+      identifies nutrient categories that are collectively associated with an outcome of interest.</p>
+      <p>The analysis includes the following steps:</p>
+      <p style="margin-left:14px">
+      1. <b>Nutrient ranking:</b> Nutrients are ordered according to their signed ranking statistics.<br>
+      2. <b>Enrichment score (ES):</b> For each predefined nutrient set (main nutrient type), a running-sum enrichment
+      score is calculated to determine whether its members are concentrated toward the top or bottom of the ranked
+      nutrient list.<br>
+      3. <b>Scoring methods:</b><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;o <b>Weighted:</b> Nutrient ranking statistics determine the contribution of each nutrient
+      to the enrichment score (GSEA default).<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;o <b>Classic:</b> All nutrient-set members contribute equally, regardless of the magnitude
+      of their ranking statistics.<br>
+      4. <b>Statistical significance:</b> Nutrient-label permutations are used to generate a null distribution and
+      estimate statistical significance.<br>
+      5. <b>Multiple-testing correction:</b> Results include the nominal p-value, normalized enrichment score (NES),
+      and Benjamini&ndash;Hochberg false discovery rate (FDR).<br>
+      6. <b>Leading-edge analysis:</b> Identifies the subset of nutrients contributing most strongly to the enrichment signal.</p>
+      <h3>Interpretation of Results</h3>
+<p><b>Normalized Enrichment Score (NES)</b></p>
+      <p style="margin-left:14px">
+      &bull; <b>NES &gt; 0:</b> Nutrients within the set are enriched toward the top of the ranked list, indicating
+      predominantly positive associations with the outcome.<br>
+      &bull; <b>NES &lt; 0:</b> Nutrients within the set are enriched toward the bottom of the ranked list, indicating
+      predominantly negative associations with the outcome.<br>
+      &bull; <b>Larger |NES|:</b> Indicates stronger normalized enrichment.</p>
+      <p><b>Statistical Significance</b></p>
+      <p style="margin-left:14px">
+      &bull; <b>Nominal p-value &lt; 0.05:</b> Suggests statistically significant enrichment before multiple-testing correction.<br>
+      &bull; <b>FDR-adjusted p-value &lt; 0.05:</b> Indicates statistical significance after correction for multiple comparisons.</p>
+      <p><b>Leading-Edge Nutrients</b></p>
+      <p>The leading-edge subset identifies the nutrients that contribute most strongly to the observed enrichment
+      signal and may help prioritize nutrients for subsequent investigation.</p>
+      <h3>Important Considerations</h3>
+<p style="margin-left:14px">
+      &bull; Nutrient sets containing fewer members than the specified minimum set size are excluded from enrichment
+      testing and reported separately.<br>
+      &bull; Nutrient categories may overlap. For example, long-chain polyunsaturated fatty acids (LC-PUFAs) may also
+      be included in the broader total-fat category.<br>
+      &bull; Enrichment of overlapping nutrient sets should be interpreted as related biological or nutritional signals
+      rather than independent findings.<br>
+      &bull; NSEA identifies statistical associations and does not establish causality.</p>
+    </details>
+
+    <details>
+      <summary>Downloadable Resources</summary>
+      <p>The following file is available to support data preparation and interpretation:</p>
+      <p style="margin-left:14px">
+      <b>NSEA Nutrient Database (nutrient_taxonomy_v2.xlsx):</b> the curated reference database
+      containing the main nutrient type categories and their corresponding nutrient members,
+      with standardized names and units.
+      <button class="secondary" id="dlDbBtn">Click to download</button></p>
+      </details>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <details>
+      <summary>About NSEA</summary>
+      <p>Nutrient Set Enrichment Analysis (NSEA) is a research-oriented computational framework developed to identify
+      nutrient categories associated with health outcomes using nutrient-level statistical results. NSEA adapts the
+      enrichment principles of GSEA to dietary nutrient data, enabling researchers to move beyond individual nutrient
+      associations and evaluate broader nutritional patterns.</p>
+      <p><b>Database:</b> 23 curated nutrient sets representing 101 dietary variables derived from the National Cancer
+      Institute's ASA24 nutrient output terminology.</p>
+      <p><b>Privacy:</b> All analyses are performed locally within the user's web browser. Uploaded files and analytical
+      data are not transmitted to an external server.</p>
+      <p><b>Development and Acknowledgment:</b> The NSEA analytical framework and nutrient classification database were
+      designed and developed by Dr. Wanqing Liu and Dr. Zhenjie Liu at Wayne State University, with computational
+      implementation assistance from Biomni Lab by Huang and colleagues (2026). The enrichment methodology was adapted
+      from Gene Set Enrichment Analysis (GSEA), originally developed by Subramanian and colleagues (2005).</p>
+    </details>
+
+    <details>
+      <summary>Contact Us</summary>
+      <p>For questions regarding NSEA, research collaborations, technical assistance, or access to the curated nutrient
+      classification database, please contact:</p>
+      <p style="margin-left:14px">
+      Zhenjie (Jamey) Liu, M.Eng, Ph.D.<br>
+      Wayne State University<br>
+      Email: <a href="mailto:zliu@wayne.edu" style="color:#0C5449">zliu@wayne.edu</a><br>
+      LinkedIn: <a href="https://www.linkedin.com/in/zhenjie-liu-b76430ab" target="_blank" rel="noopener"
+        style="color:#0C5449">Zhenjie (Jamey) Liu — linkedin.com/in/zhenjie-liu-b76430ab</a></p>
+    </details>
+
+
+    <details>
+      <summary>Citation and References</summary>
+      <p style="margin-left:14px">
+      &bull; Nutrient taxonomy: ASA-24 Nutrient and Food Group Analysis output (NCI EGRP/DCCPS), curated into 23 nutrient
+      main types. Method: Subramanian et al. (2005) PNAS 102:15545&ndash;15550, adapted from genes/pathways to
+      nutrients/nutrient types.<br>
+      &bull; Huang K, Zhang S, Wang H, Qu Y, Lu Y, Li R, Roohani Y, Qiu L, Cao S, Li G, Zhang J, Yin D, Wierenga R,
+      Kavi D, Liu S, She T, Marwaha S, Carter JN, Zhou X, Wheeler MT, Bernstein JA, Wang M, He P, Zhou J, Snyder MP,
+      Cong L, Regev A, Leskovec J. Autonomous biomedical research with an artificial intelligence agent. Science.
+      2026 Aug 20;393(6813):eadz4351. doi: 10.1126/science.adz4351. Epub 2026 Aug 20. PMID: 42424436.<br>
+      &bull; Subramanian A, Tamayo P, Mootha VK, Mukherjee S, Ebert BL, Gillette MA, Paulovich A, Pomeroy SL, Golub TR,
+      Lander ES, Mesirov JP. Gene set enrichment analysis: a knowledge-based approach for interpreting genome-wide
+      expression profiles. Proc Natl Acad Sci U S A. 2005 Oct 25;102(43):15545-50. doi: 10.1073/pnas.0506580102.
+      Epub 2005 Sep 30. PMID: 16199517; PMCID: PMC1239896.</p>
+    </details>
+  </div>
+
+</main>
+<footer><div class="finner">
+  <div class="wsuwordmark" role="img" aria-label="Wayne State University"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 605 65" preserveAspectRatio="xMaxYMin meet">
+                        <title id="wsuheader-title">Wayne State University</title>
+                        <path class="wm0" d="M574.2 15.9H553l-1 4.7s1.2-.7 1.5-.9c.3-.2.8-.4 1.7-.4h6.2v22.4c0 .8-.6 1.8-.9 2.4h6.2c-.3-.6-.9-1.6-.9-2.4V19.3h6.1c.9 0 1.3.2 1.7.4.3.2 1.5.9 1.5.9l-.9-4.7zm-40.1 14.5c-1-.6-2-1.2-3-1.7l-4.3-2.5c-.9-.5-1.6-1-2-1.5-.5-.6-.8-1.2-.8-1.9 0-1.2.5-2.2 1.6-2.9 1.1-.8 2.3-1.2 3.8-1.2 1 0 1.9.1 2.7.4.7.2 1.4.7 2 1.3l1 1v-4.6l-.4-.2c-1.2-.5-2.6-.7-3.5-.8s-5.4-.5-8.5 1.8c-1.8 1.4-2.9 3.2-2.9 5.4 0 1.5.4 2.9 1.2 4 .7 1 1.8 1.9 3.3 2.7l4.9 2.8c1.3.7 2.2 1.4 2.7 2 .7.8 1.1 1.6 1.1 2.6 0 1.5-.5 2.5-1.6 3.3s-2.7 1.2-4.7 1.2c-1.3 0-2.5-.1-3.4-.3s-1.7-.7-2.6-1.4l-1-.8v4.5c3.1 1.5 10.1 1.6 14-.5 2.5-1.3 3.7-3.5 3.7-6.4 0-1.5-.3-2.9-.9-3.9-.5-.8-1.3-1.6-2.4-2.4zm-47.3 10.5h-8V30h6.9c.8 0 1.7.3 2.2.5l.9.4v-4.1h-10v-7.7h7.4c.8 0 1.2.2 1.7.7l.9.9v-4.8H473s.9 1 1 1.1.3.4.4.7c.1.3.1.5.1.9v23.3c0 .9-1 2.2-1 2.2h17L492 39l-1.4.9c-.2.1-.9.5-1.8.7-.7.3-1.7.3-2 .3zM418.9 16s.4 1 .6 1.7c.1.5.2.9.2 1.2v17.5l-18-20.6h-6.1c.9.6 2 1.4 2.1 1.8s.2.8.2 1.2v22.3c0 .3 0 1-.3 1.6-.4.7-.8 1.3-.8 1.3h5.4s-.4-1.2-.6-2.1c-.2-.9-.2-1.4-.2-1.6V21.9l21.7 24V19c0-.3.1-.7.2-1.2.2-.9.6-1.8.6-1.8h-5zm127.9 2.4c0-.8.6-1.9.9-2.5h-5.8c.3.6.9 1.7.9 2.5v23.2c0 .8-.6 1.9-.9 2.5h5.8c-.3-.6-.9-1.7-.9-2.5V18.4zm-91.7 19s8.7-18.6 8.8-18.8.5-.9.3-1.2-.6-1.4-.6-1.4h6.2s-1.9 2.5-2.1 3c-.2.4-12.7 27-12.7 27s-13.4-27.3-13.6-27.7c-.2-.4-1.4-1.2-1.9-1.5l-.9-.7h7.8s-.7 1.3-.7 1.6c0 .3.2.6.3.9l9.1 18.8zm60 5c-.3-.3-1-1-1.4-1.5-.1-.2-7.7-11.2-7.7-11.2 1.7-.1 3.2-.8 4.5-2.1 1.3-1.4 2-3 2-4.9 0-2-.7-3.7-2.1-4.9-1.4-1.2-3.1-1.8-5.1-1.8h-10l1.6 1.6c.1.1.2.3.3.5.1.2.1.4.1.7v23.1c0 .9-1 2.2-1 2.2h5.8l-.3-.8c-.2-.5-.3-.6-.3-.7 0-.1-.1-.3-.1-.5s-.1-.4-.1-.6V29.6l9.9 14.5h6.5s-2.4-1.6-2.6-1.7zm-13.2-14.9h-.5V19c.3-.1.6-.2.8-.2.3 0 .8-.1 1.5-.1 1.8 0 3.1.4 3.9 1.3.6.6.8 1.6.8 2.8 0 1.4-.4 2.5-1.3 3.4s-2.2 1.3-3.9 1.3h-1.3zm-67.5-9.1c0-.8.6-1.9.9-2.5h-5.8c.3.6.9 1.7.9 2.5v23.2c0 .8-.6 1.9-.9 2.5h5.8c-.3-.6-.9-1.7-.9-2.5V18.4zm-42-2.5h-5.8s.7 2.4.7 2.6v16.3c0 1.8-.6 3.3-1.8 4.5-1.2 1.2-2.7 1.8-4.6 1.8s-3.6-.7-5.1-1.9c-1.4-1.3-2.1-2.8-2.1-4.7v-16l.7-2.6h-5.8s1 2 1 2.5v16.5c0 2.9 1.1 5.2 3.3 7 2.1 1.8 4.8 2.7 7.9 2.7 2.9 0 5.4-.9 7.4-2.7s3.1-4.1 3.1-6.8V18.4c.1-.4 1.1-2.5 1.1-2.5zM600 17.7c.3-.4 1.9-1.8 1.9-1.8H596v1.4c-.1.3-.3.6-.4.9l-5.4 8.5-5.1-8.3c-.2-.4-.4-.7-.5-1.1s0-1.3 0-1.3H578s1.6 1.4 1.9 1.8c.3.4 7.9 12.3 7.9 12.3v12.6c0 .1 0 .2-.2.7l-.3.8h5.2l-.3-.8c-.2-.4-.2-.6-.2-.7V30c-.2 0 7.7-11.9 8-12.3zm-473.3.3c.3-.4 1.6-2.1 1.6-2.1H122l.5.9c.1.1.2.4.2.7 0 .1 0 .3-.1.4-.1.2-5.8 17.2-5.8 17.2s-6-16.6-6-16.8c-.2-.5 0-1.2.1-1.5s.6-.9.6-.9H104s.8.6 1.5 1.4c.6.6 1 1.3 1 1.4l1.2 3.2-5 13.3s-5.9-16.7-6-17.2.1-.8.2-1.1l.6-.9h-8.2s1 .4 1.7 1 1.2 1.3 1.6 2.3c.3.9 9.9 26.5 9.9 26.5l6.9-19.1 7.1 19s9.4-26.3 9.5-26.5c.2-.3.4-.7.7-1.2zm129.6 12.4c-1-.6-2-1.2-3-1.7l-4.3-2.5c-.9-.5-1.6-1-2-1.5-.5-.6-.8-1.2-.8-1.9 0-1.2.5-2.2 1.6-2.9 1.1-.8 2.3-1.2 3.8-1.2 1 0 1.9.1 2.7.4.7.2 1.4.7 2 1.3l1 1v-4.6l-.4-.2c-1.2-.5-2.6-.7-3.5-.8s-5.4-.5-8.5 1.8C243 19 242 20.7 242 23c0 1.5.4 2.9 1.2 4 .7 1 1.8 1.9 3.3 2.7l4.9 2.8c1.3.7 2.2 1.4 2.7 2 .7.8 1.1 1.6 1.1 2.6 0 1.5-.5 2.5-1.6 3.3s-2.7 1.2-4.7 1.2c-1.3 0-2.5-.1-3.4-.3s-1.7-.7-2.6-1.4l-1-.8v4.5c3.1 1.5 10.1 1.6 14-.5 2.5-1.3 3.7-3.5 3.7-6.4 0-1.5-.3-2.9-.9-3.9-.4-.8-1.2-1.6-2.4-2.4zM197.9 16s.4 1 .6 1.7c.1.5.2.9.2 1.2v17.5l-18-20.6h-6.1c.9.6 2 1.4 2.1 1.8.2.4.2.8.2 1.2v22.3c0 .3 0 1-.3 1.6-.4.7-.8 1.3-.8 1.3h5.4s-.4-1.2-.6-2.1c-.2-.9-.2-1.4-.2-1.6V21.9l21.7 24V19c0-.3.1-.7.2-1.2.2-.9.6-1.8.6-1.8h-5zm24.4 24.9h-8V30h6.9c.8 0 1.7.3 2.2.5l.9.4v-4.1h-10v-7.7h7.4c.8 0 1.2.2 1.7.7l.9.9v-4.8h-15.7s.9 1 1 1.1.3.4.4.7c.1.3.1.5.1.9v23.3c0 .9-1 2.2-1 2.2h17l1.6-5.1-1.4.9c-.2.1-.9.5-1.8.7-.9.3-1.9.3-2.2.3zm61.5-25h-21.2l-1 4.7s1.2-.7 1.5-.9c.3-.2.8-.4 1.7-.4h6.2v22.4c0 .8-.6 1.8-.9 2.4h6.2c-.3-.6-.9-1.6-.9-2.4V19.3h6.1c.9 0 1.3.2 1.7.4.3.2 1.5.9 1.5.9l-.9-4.7zm48.3 0h-21.2l-1 4.7s1.2-.7 1.5-.9c.3-.2.8-.4 1.7-.4h6.2v22.4c0 .8-.6 1.8-.9 2.4h6.2c-.3-.6-.9-1.6-.9-2.4V19.3h6.1c.9 0 1.3.2 1.7.4.3.2 1.5.9 1.5.9l-.9-4.7zm18.2 25h-8V30h6.9c.8 0 1.7.3 2.2.5l.9.4v-4.1h-10v-7.7h7.4c.8 0 1.2.2 1.7.7l.9.9v-4.8h-15.7s.9 1 1 1.1.3.4.4.7c.1.3.1.5.1.9v23.3c0 .9-1 2.2-1 2.2h17l1.6-5.1-1.4.9c-.2.1-.9.5-1.8.7-.9.3-1.9.3-2.2.3zm-200.4-.7c-.2-.4-10.7-24.2-10.7-24.2h-4.4s.1.4.2.7c.1.3.1 1.4 0 1.8-.2.4-9.3 21.8-9.3 21.8-.1.3-.5 1.2-1.2 2-.8 1-1.9 1.8-1.9 1.8h6.2s-.1-.4-.2-.6c0-.2-.2-.6-.1-.8.1-.2 3.6-8.9 3.6-8.9h10.4l3.3 7.5c0 .1.3.6.3 1.1 0 .4-.1.8-.1 1l-.3.8h6.8s-.8-.9-1.4-1.9c-.6-.9-1-1.9-1.2-2.1zm-16.5-9.5l3.8-9.2 4 9.2h-7.8zm176.1 9.5c-.2-.4-10.7-24.2-10.7-24.2h-4.4s.1.4.2.7c.1.3.1 1.4 0 1.8-.2.4-9.3 21.8-9.3 21.8-.1.3-.5 1.2-1.2 2-.8 1-1.9 1.8-1.9 1.8h6.2s-.1-.4-.2-.6c0-.2-.2-.6-.1-.8s3.6-8.9 3.6-8.9h10.4l3.3 7.5c0 .1.3.6.3 1.1 0 .4-.1.8-.1 1l-.3.8h6.8s-.8-.9-1.4-1.9c-.6-.9-1.1-1.9-1.2-2.1zM293 30.7l3.8-9.2 4 9.2H293zm-122.6-13c.3-.4 1.9-1.8 1.9-1.8h-5.9v1.4c-.1.3-.3.6-.4.9l-5.4 8.5-5.1-8.3c-.2-.4-.4-.7-.5-1.1s0-1.3 0-1.3h-6.5s1.6 1.4 1.9 1.8c.3.4 7.9 12.3 7.9 12.3v12.6c0 .1 0 .2-.2.7l-.3.8h5.2l-.3-.8c-.2-.4-.2-.6-.2-.7V30c-.3 0 7.6-11.9 7.9-12.3z"/>
+                        <path class="wm1" d="M69.5 8S52.7 1.7 35.8 1.7 2 8 2 8s-4.7 32.2 33.7 55.3C74.2 40.1 69.5 8 69.5 8z"/>
+                        <path class="wm2" d="M35.8 1.7C52.7 1.7 69.5 8 69.5 8s4.7 32.2-33.7 55.3V1.7z"/>
+                        <path class="wm3" d="M64.6 11.5s-15.7-5-28.8-5c-13.1 0-28.8 5-28.8 5S6 39 35.7 56.9v.1-.1C65.5 39 64.6 11.5 64.6 11.5z"/>
+                        <path class="wm4" d="M35.8 6.5c13.1 0 28.9 5 28.9 5s.8 27.6-28.9 45.5V6.5z"/>
+                        <path class="wm5" d="M64.7 11.5s-15.8-5-28.9-5c-13.1 0-28.9 5-28.9 5S6 39.1 35.8 57c29.7-17.9 28.9-45.5 28.9-45.5z"/>
+                        <path class="wm6" d="M41.7 21.8l-2.1 4.8 2.1 4.7c7.4-5.3 8.7-10.7 8.7-10.7l-4.2-4.8h11.9c0 8.2-5.3 17.8-18.1 28.1l-4.3-11-4.3 11c-12.7-10.2-18-19.8-18-28h11.9L21 20.7s1.3 5.4 8.7 10.7l2.1-4.7-2.1-4.8h12v-.1z"/>
+                    </svg></div>
+  &copy; 2026 Dr. Zhenjie Liu and Dr. Wanqing Liu, Wayne State University. All rights reserved.<br>
+  NSEA is intended exclusively for academic, educational, and noncommercial research purposes.
+  Commercial use, redistribution, or incorporation into for-profit products or services requires
+  prior written authorization from the rights holders.
+</div></footer>
+
+<script>
+const NSEA_DATA = {"sets":{"Energy":[[[[[[[[[["ADD_SUGARS"]]]]]]]]],[[[[[[[[["ALC"]]]]]]]]],[[[[[[[[["CARB"]]]]]]]]],[[[[[[[[["PROT"]]]]]]]]],[[[[[[[[["SUGR"]]]]]]]]],[[[[[[[[["TFAT"]]]]]]]]]],"Protein_foods":[[[[[[[[[["PF_CUREDMEAT"]]]]]]]]],[[[[[[[[["PF_EGGS"]]]]]]]]],[[[[[[[[["PF_LEGUMES"]]]]]]]]],[[[[[[[[["PF_MEAT"]]]]]]]]],[[[[[[[[["PF_MPS_TOTAL"]]]]]]]]],[[[[[[[[["PF_NUTSDS"]]]]]]]]],[[[[[[[[["PF_ORGAN"]]]]]]]]],[[[[[[[[["PF_POULT"]]]]]]]]],[[[[[[[[["PF_SEAFD_HI"]]]]]]]]],[[[[[[[[["PF_SEAFD_LOW"]]]]]]]]],[[[[[[[[["PF_SOY"]]]]]]]]],[[[[[[[[["PF_TOTAL"]]]]]]]]],[[[[[[[[["PROT"]]]]]]]]]],"Total_fat":[[[[[[[[[["CHOLE"]]]]]]]]],[[[[[[[[["MFAT"]]]]]]]]],[[[[[[[[["OILS"]]]]]]]]],[[[[[[[[["PFAT"]]]]]]]]],[[[[[[[[["SFAT"]]]]]]]]],[[[[[[[[["SOLID_FATS"]]]]]]]]],[[[[[[[[["TFAT"]]]]]]]]]],"SFA":[[[[[[[[[["S040"]]]]]]]]],[[[[[[[[["S060"]]]]]]]]],[[[[[[[[["S080"]]]]]]]]],[[[[[[[[["S100"]]]]]]]]],[[[[[[[[["S120"]]]]]]]]],[[[[[[[[["S140"]]]]]]]]],[[[[[[[[["S160"]]]]]]]]],[[[[[[[[["S180"]]]]]]]]],[[[[[[[[["SFA"]]]]]]]]],[[[[[[[[["SFAT"]]]]]]]]]],"LC_MUFA":[[[[[[[[[["M161"]]]]]]]]],[[[[[[[[["M181"]]]]]]]]]],"VLC_MUFA":[[[[[[[[[["M201"]]]]]]]]],[[[[[[[[["M221"]]]]]]]]]],"Non_LC_PUFA":[[[[[[[[[["P182"]]]]]]]]],[[[[[[[[["P183"]]]]]]]]],[[[[[[[[["P184"]]]]]]]]]],"LC_PUFA":[[[[[[[[[["LC_PUFA"]]]]]]]]],[[[[[[[[["P204"]]]]]]]]],[[[[[[[[["P205"]]]]]]]]],[[[[[[[[["P225"]]]]]]]]],[[[[[[[[["P226"]]]]]]]]]],"Carbohydrate":[[[[[[[[[["ADD_SUGARS"]]]]]]]]],[[[[[[[[["CARB"]]]]]]]]],[[[[[[[[["FIBE"]]]]]]]]],[[[[[[[[["SUGR"]]]]]]]]]],"Sugars":[[[[[[[[[["ADD_SUGARS"]]]]]]]]],[[[[[[[[["SUGR"]]]]]]]]]],"Fiber":[[[[[[[[[["FIBE"]]]]]]]]]],"Alcohol":[[[[[[[[[["A_DRINKS"]]]]]]]]],[[[[[[[[["ALC"]]]]]]]]]],"Methylxanthines":[[[[[[[[[["CAFF"]]]]]]]]],[[[[[[[[["THEO"]]]]]]]]]],"Water":[[[[[[[[[["A_DRINKS"]]]]]]]]],[[[[[[[[["F_JUICE"]]]]]]]]],[[[[[[[[["MOIS"]]]]]]]]]],"Minerals":[[[[[[[[[["CALC"]]]]]]]]],[[[[[[[[["COPP"]]]]]]]]],[[[[[[[[["IRON"]]]]]]]]],[[[[[[[[["MAGN"]]]]]]]]],[[[[[[[[["PHOS"]]]]]]]]],[[[[[[[[["POTA"]]]]]]]]],[[[[[[[[["SELE"]]]]]]]]],[[[[[[[[["SODI"]]]]]]]]],[[[[[[[[["ZINC"]]]]]]]]]],"Vitamins_water_soluble":[[[[[[[[[["B12_ADD"]]]]]]]]],[[[[[[[[["CHOLN"]]]]]]]]],[[[[[[[[["FA"]]]]]]]]],[[[[[[[[["FDFE"]]]]]]]]],[[[[[[[[["FF"]]]]]]]]],[[[[[[[[["FOLA"]]]]]]]]],[[[[[[[[["NIAC"]]]]]]]]],[[[[[[[[["VB1"]]]]]]]]],[[[[[[[[["VB12"]]]]]]]]],[[[[[[[[["VB2"]]]]]]]]],[[[[[[[[["VB6"]]]]]]]]],[[[[[[[[["VC"]]]]]]]]]],"Vitamins_fat_soluble":[[[[[[[[[["ACAR"]]]]]]]]],[[[[[[[[["ATOC"]]]]]]]]],[[[[[[[[["BCAR"]]]]]]]]],[[[[[[[[["CRYP"]]]]]]]]],[[[[[[[[["RET"]]]]]]]]],[[[[[[[[["VARA"]]]]]]]]],[[[[[[[[["VITD"]]]]]]]]],[[[[[[[[["VITE_ADD"]]]]]]]]],[[[[[[[[["VK"]]]]]]]]]],"One_carbon_methyl_donors":[[[[[[[[[["B12_ADD"]]]]]]]]],[[[[[[[[["CHOLN"]]]]]]]]],[[[[[[[[["FA"]]]]]]]]],[[[[[[[[["FDFE"]]]]]]]]],[[[[[[[[["FF"]]]]]]]]],[[[[[[[[["FOLA"]]]]]]]]],[[[[[[[[["VB12"]]]]]]]]],[[[[[[[[["VB6"]]]]]]]]]],"Other":[[[[[[[[[["LYCO"]]]]]]]]],[[[[[[[[["LZ"]]]]]]]]]],"Fruits":[[[[[[[[[["F_CITMLB"]]]]]]]]],[[[[[[[[["F_JUICE"]]]]]]]]],[[[[[[[[["F_OTHER"]]]]]]]]],[[[[[[[[["F_TOTAL"]]]]]]]]]],"Vegetables":[[[[[[[[[["V_DRKGR"]]]]]]]]],[[[[[[[[["V_LEGUMES"]]]]]]]]],[[[[[[[[["V_OTHER"]]]]]]]]],[[[[[[[[["V_REDOR_OTHER"]]]]]]]]],[[[[[[[[["V_REDOR_TOMATO"]]]]]]]]],[[[[[[[[["V_REDOR_TOTAL"]]]]]]]]],[[[[[[[[["V_STARCHY_OTHER"]]]]]]]]],[[[[[[[[["V_STARCHY_POTATO"]]]]]]]]],[[[[[[[[["V_STARCHY_TOTAL"]]]]]]]]],[[[[[[[[["V_TOTAL"]]]]]]]]]],"Grains":[[[[[[[[[["G_REFINED"]]]]]]]]],[[[[[[[[["G_TOTAL"]]]]]]]]],[[[[[[[[["G_WHOLE"]]]]]]]]]],"Dairy":[[[[[[[[[["D_CHEESE"]]]]]]]]],[[[[[[[[["D_MILK"]]]]]]]]],[[[[[[[[["D_TOTAL"]]]]]]]]],[[[[[[[[["D_YOGURT"]]]]]]]]]]},"dict":{"ADD_SUGARS":{"name":[[[[[[[[[["Added sugars (tsp eq.)"]]]]]]]]]]},"ALC":{"name":[[[[[[[[[["Alcohol"]]]]]]]]]]},"CARB":{"name":[[[[[[[[[["Carbohydrate"]]]]]]]]]]},"PROT":{"name":[[[[[[[[[["Protein"]]]]]]]]]]},"SUGR":{"name":[[[[[[[[[["Sugars, total"]]]]]]]]]]},"TFAT":{"name":[[[[[[[[[["Total fat"]]]]]]]]]]},"PF_CUREDMEAT":{"name":[[[[[[[[[["Cured meats (oz eq.)"]]]]]]]]]]},"PF_EGGS":{"name":[[[[[[[[[["Eggs (oz eq.)"]]]]]]]]]]},"PF_LEGUMES":{"name":[[[[[[[[[["Beans/peas as protein foods (oz eq.)"]]]]]]]]]]},"PF_MEAT":{"name":[[[[[[[[[["Meat: beef, veal, pork, lamb, game (oz eq.)"]]]]]]]]]]},"PF_MPS_TOTAL":{"name":[[[[[[[[[["Meat/poultry/seafood/organ/cured total (oz eq.)"]]]]]]]]]]},"PF_NUTSDS":{"name":[[[[[[[[[["Nuts and seeds (oz eq.)"]]]]]]]]]]},"PF_ORGAN":{"name":[[[[[[[[[["Organ meat (oz eq.)"]]]]]]]]]]},"PF_POULT":{"name":[[[[[[[[[["Poultry (oz eq.)"]]]]]]]]]]},"PF_SEAFD_HI":{"name":[[[[[[[[[["Seafood high in n-3 (oz eq.)"]]]]]]]]]]},"PF_SEAFD_LOW":{"name":[[[[[[[[[["Seafood low in n-3 (oz eq.)"]]]]]]]]]]},"PF_SOY":{"name":[[[[[[[[[["Soy products (oz eq.)"]]]]]]]]]]},"PF_TOTAL":{"name":[[[[[[[[[["Total protein foods (oz eq.)"]]]]]]]]]]},"CHOLE":{"name":[[[[[[[[[["Cholesterol"]]]]]]]]]]},"MFAT":{"name":[[[[[[[[[["Fatty acids, total monounsaturated"]]]]]]]]]]},"OILS":{"name":[[[[[[[[[["Oils (g)"]]]]]]]]]]},"PFAT":{"name":[[[[[[[[[["Fatty acids, total polyunsaturated"]]]]]]]]]]},"SFAT":{"name":[[[[[[[[[["Fatty acids, total saturated"]]]]]]]]]]},"SOLID_FATS":{"name":[[[[[[[[[["Solid fats (g)"]]]]]]]]]]},"S040":{"name":[[[[[[[[[["4:0 Butanoic acid"]]]]]]]]]]},"S060":{"name":[[[[[[[[[["6:0 Hexanoic acid"]]]]]]]]]]},"S080":{"name":[[[[[[[[[["8:0 Octanoic acid"]]]]]]]]]]},"S100":{"name":[[[[[[[[[["10:0 Decanoic acid"]]]]]]]]]]},"S120":{"name":[[[[[[[[[["12:0 Dodecanoic acid"]]]]]]]]]]},"S140":{"name":[[[[[[[[[["14:0 Tetradecanoic acid"]]]]]]]]]]},"S160":{"name":[[[[[[[[[["16:0 Hexadecanoic acid"]]]]]]]]]]},"S180":{"name":[[[[[[[[[["18:0 Octadecanoic acid"]]]]]]]]]]},"SFA":{"name":[[[[[[[[[["Set-level total (not individually measured in ASA-24 output)"]]]]]]]]]]},"M161":{"name":[[[[[[[[[["16:1 Hexadecenoic acid"]]]]]]]]]]},"M181":{"name":[[[[[[[[[["18:1 Octadecenoic acid"]]]]]]]]]]},"M201":{"name":[[[[[[[[[["20:1 Eicosenoic acid"]]]]]]]]]]},"M221":{"name":[[[[[[[[[["22:1 Docosenoic acid"]]]]]]]]]]},"P182":{"name":[[[[[[[[[["18:2 Linoleic acid (LA, n-6)"]]]]]]]]]]},"P183":{"name":[[[[[[[[[["18:3 alpha-Linolenic acid (ALA, n-3)"]]]]]]]]]]},"P184":{"name":[[[[[[[[[["18:4 Octadecatetraenoic acid (SDA, n-3)"]]]]]]]]]]},"LC_PUFA":{"name":[[[[[[[[[["Set-level total (not individually measured in ASA-24 output)"]]]]]]]]]]},"P204":{"name":[[[[[[[[[["20:4 Arachidonic acid (ARA, n-6)"]]]]]]]]]]},"P205":{"name":[[[[[[[[[["20:5 Eicosapentaenoic acid (EPA, n-3)"]]]]]]]]]]},"P225":{"name":[[[[[[[[[["22:5 Docosapentaenoic acid (DPA, n-3)"]]]]]]]]]]},"P226":{"name":[[[[[[[[[["22:6 Docosahexaenoic acid (DHA, n-3)"]]]]]]]]]]},"FIBE":{"name":[[[[[[[[[["Fiber, total dietary"]]]]]]]]]]},"A_DRINKS":{"name":[[[[[[[[[["Alcoholic drinks (no.)"]]]]]]]]]]},"CAFF":{"name":[[[[[[[[[["Caffeine"]]]]]]]]]]},"THEO":{"name":[[[[[[[[[["Theobromine"]]]]]]]]]]},"F_JUICE":{"name":[[[[[[[[[["Fruit juices (cup eq.)"]]]]]]]]]]},"MOIS":{"name":[[[[[[[[[["Water (moisture)"]]]]]]]]]]},"CALC":{"name":[[[[[[[[[["Calcium"]]]]]]]]]]},"COPP":{"name":[[[[[[[[[["Copper"]]]]]]]]]]},"IRON":{"name":[[[[[[[[[["Iron"]]]]]]]]]]},"MAGN":{"name":[[[[[[[[[["Magnesium"]]]]]]]]]]},"PHOS":{"name":[[[[[[[[[["Phosphorus"]]]]]]]]]]},"POTA":{"name":[[[[[[[[[["Potassium"]]]]]]]]]]},"SELE":{"name":[[[[[[[[[["Selenium"]]]]]]]]]]},"SODI":{"name":[[[[[[[[[["Sodium"]]]]]]]]]]},"ZINC":{"name":[[[[[[[[[["Zinc"]]]]]]]]]]},"B12_ADD":{"name":[[[[[[[[[["Added vitamin B-12"]]]]]]]]]]},"CHOLN":{"name":[[[[[[[[[["Choline, total"]]]]]]]]]]},"FA":{"name":[[[[[[[[[["Folic acid (added)"]]]]]]]]]]},"FDFE":{"name":[[[[[[[[[["Folate, DFE"]]]]]]]]]]},"FF":{"name":[[[[[[[[[["Folate, food"]]]]]]]]]]},"FOLA":{"name":[[[[[[[[[["Folate, total"]]]]]]]]]]},"NIAC":{"name":[[[[[[[[[["Niacin (B3)"]]]]]]]]]]},"VB1":{"name":[[[[[[[[[["Thiamin (B1)"]]]]]]]]]]},"VB12":{"name":[[[[[[[[[["Vitamin B-12"]]]]]]]]]]},"VB2":{"name":[[[[[[[[[["Riboflavin (B2)"]]]]]]]]]]},"VB6":{"name":[[[[[[[[[["Vitamin B-6"]]]]]]]]]]},"VC":{"name":[[[[[[[[[["Vitamin C"]]]]]]]]]]},"ACAR":{"name":[[[[[[[[[["Carotene, alpha"]]]]]]]]]]},"ATOC":{"name":[[[[[[[[[["Vitamin E, alpha-tocopherol"]]]]]]]]]]},"BCAR":{"name":[[[[[[[[[["Carotene, beta"]]]]]]]]]]},"CRYP":{"name":[[[[[[[[[["Cryptoxanthin, beta"]]]]]]]]]]},"RET":{"name":[[[[[[[[[["Retinol"]]]]]]]]]]},"VARA":{"name":[[[[[[[[[["Vitamin A, RAE"]]]]]]]]]]},"VITD":{"name":[[[[[[[[[["Vitamin D (D2 + D3)"]]]]]]]]]]},"VITE_ADD":{"name":[[[[[[[[[["Added vitamin E"]]]]]]]]]]},"VK":{"name":[[[[[[[[[["Vitamin K, phylloquinone"]]]]]]]]]]},"LYCO":{"name":[[[[[[[[[["Lycopene"]]]]]]]]]]},"LZ":{"name":[[[[[[[[[["Lutein + zeaxanthin"]]]]]]]]]]},"F_CITMLB":{"name":[[[[[[[[[["Citrus, melons, berries (cup eq.)"]]]]]]]]]]},"F_OTHER":{"name":[[[[[[[[[["Other intact fruits (cup eq.)"]]]]]]]]]]},"F_TOTAL":{"name":[[[[[[[[[["Total fruits (cup eq.)"]]]]]]]]]]},"V_DRKGR":{"name":[[[[[[[[[["Dark green vegetables (cup eq.)"]]]]]]]]]]},"V_LEGUMES":{"name":[[[[[[[[[["Beans/peas as vegetables (cup eq.)"]]]]]]]]]]},"V_OTHER":{"name":[[[[[[[[[["Other vegetables (cup eq.)"]]]]]]]]]]},"V_REDOR_OTHER":{"name":[[[[[[[[[["Other red/orange vegetables (cup eq.)"]]]]]]]]]]},"V_REDOR_TOMATO":{"name":[[[[[[[[[["Tomatoes and tomato products (cup eq.)"]]]]]]]]]]},"V_REDOR_TOTAL":{"name":[[[[[[[[[["Total red/orange vegetables (cup eq.)"]]]]]]]]]]},"V_STARCHY_OTHER":{"name":[[[[[[[[[["Other starchy vegetables (cup eq.)"]]]]]]]]]]},"V_STARCHY_POTATO":{"name":[[[[[[[[[["White potatoes (cup eq.)"]]]]]]]]]]},"V_STARCHY_TOTAL":{"name":[[[[[[[[[["Total starchy vegetables (cup eq.)"]]]]]]]]]]},"V_TOTAL":{"name":[[[[[[[[[["Total vegetables (cup eq.)"]]]]]]]]]]},"G_REFINED":{"name":[[[[[[[[[["Refined grains (oz eq.)"]]]]]]]]]]},"G_TOTAL":{"name":[[[[[[[[[["Total grains (oz eq.)"]]]]]]]]]]},"G_WHOLE":{"name":[[[[[[[[[["Whole grains (oz eq.)"]]]]]]]]]]},"D_CHEESE":{"name":[[[[[[[[[["Cheese (cup eq.)"]]]]]]]]]]},"D_MILK":{"name":[[[[[[[[[["Fluid milk (cup eq.)"]]]]]]]]]]},"D_TOTAL":{"name":[[[[[[[[[["Total dairy (cup eq.)"]]]]]]]]]]},"D_YOGURT":{"name":[[[[[[[[[["Yogurt (cup eq.)"]]]]]]]]]]}},"demo":{"name":["Example dataset (long)"],"data":[{"code":["SODI"],"score":[6.0917081]},{"code":["P226"],"score":[-3.58341022]},{"code":["P204"],"score":[-3.57841599]},{"code":["V_REDOR_OTHER"],"score":[-3.24426028]},{"code":["P205"],"score":[-3.23359536]},{"code":["V_STARCHY_TOTAL"],"score":[-3.19490266]},{"code":["PF_TOTAL"],"score":[-3.18774651]},{"code":["ADD_SUGARS"],"score":[3.09678733]},{"code":["V_TOTAL"],"score":[-3.00776486]},{"code":["CHOLE"],"score":[-2.92856031]},{"code":["P183"],"score":[-2.89704918]},{"code":["P225"],"score":[-2.80122514]},{"code":["V_REDOR_TOMATO"],"score":[-2.76196427]},{"code":["PF_NUTSDS"],"score":[2.74397447]},{"code":["LC_PUFA"],"score":[-2.66862542]},{"code":["PF_LEGUMES"],"score":[2.42210846]},{"code":["S040"],"score":[2.27423215]},{"code":["V_REDOR_TOTAL"],"score":[-2.24837498]},{"code":["PROT"],"score":[2.21634642]},{"code":["PFAT"],"score":[-2.13757012]},{"code":["S100"],"score":[-2.1157957]},{"code":["M201"],"score":[-2.06041041]},{"code":["TFAT"],"score":[1.99861173]},{"code":["COPP"],"score":[1.89087302]},{"code":["CARB"],"score":[1.82374278]},{"code":["VK"],"score":[1.81524841]},{"code":["PF_CUREDMEAT"],"score":[1.8138264]},{"code":["V_DRKGR"],"score":[-1.76519651]},{"code":["G_TOTAL"],"score":[-1.7510568]},{"code":["V_LEGUMES"],"score":[-1.74933361]},{"code":["CAFF"],"score":[1.73292151]},{"code":["FDFE"],"score":[1.67968419]},{"code":["V_STARCHY_POTATO"],"score":[1.66933255]},{"code":["PF_ORGAN"],"score":[-1.66663284]},{"code":["MFAT"],"score":[1.58413601]},{"code":["PF_MPS_TOTAL"],"score":[1.56584359]},{"code":["FOLA"],"score":[1.56305116]},{"code":["SUGR"],"score":[1.49108052]},{"code":["SOLID_FATS"],"score":[1.45760964]},{"code":["D_MILK"],"score":[1.44115845]},{"code":["F_OTHER"],"score":[-1.43319467]},{"code":["G_REFINED"],"score":[-1.35808642]},{"code":["VITE_ADD"],"score":[-1.31973708]},{"code":["D_TOTAL"],"score":[1.2537013]},{"code":["VB6"],"score":[-1.25174273]},{"code":["VB1"],"score":[1.24620732]},{"code":["SFA"],"score":[1.24212423]},{"code":["D_YOGURT"],"score":[-1.20385038]},{"code":["ATOC"],"score":[-1.14422803]},{"code":["V_OTHER"],"score":[1.12001559]},{"code":["VB12"],"score":[1.10487428]},{"code":["VITD"],"score":[-1.06293156]},{"code":["P182"],"score":[-1.02108911]},{"code":["A_DRINKS"],"score":[-0.97367181]},{"code":["M221"],"score":[-0.94135081]},{"code":["CALC"],"score":[-0.94060673]},{"code":["RET"],"score":[0.92181449]},{"code":["FF"],"score":[-0.87275047]},{"code":["VB2"],"score":[0.8650538]},{"code":["S180"],"score":[0.8458048]},{"code":["POTA"],"score":[0.81514658]},{"code":["F_JUICE"],"score":[0.78677746]},{"code":["D_CHEESE"],"score":[0.78384521]},{"code":["V_STARCHY_OTHER"],"score":[0.78041827]},{"code":["IRON"],"score":[0.77147917]},{"code":["S140"],"score":[-0.76799385]},{"code":["PF_SEAFD_LOW"],"score":[0.76314048]},{"code":["ACAR"],"score":[0.74822179]},{"code":["F_TOTAL"],"score":[0.73439628]},{"code":["M161"],"score":[-0.73071165]},{"code":["FA"],"score":[0.69818847]},{"code":["CRYP"],"score":[0.6971958]},{"code":["ALC"],"score":[-0.67763781]},{"code":["BCAR"],"score":[-0.65139458]},{"code":["M181"],"score":[0.60594615]},{"code":["VARA"],"score":[0.55652111]},{"code":["S120"],"score":[0.55211683]},{"code":["S160"],"score":[0.54654015]},{"code":["FIBE"],"score":[0.51938163]},{"code":["THEO"],"score":[-0.51773544]},{"code":["S060"],"score":[-0.51656296]},{"code":["B12_ADD"],"score":[-0.44068157]},{"code":["NIAC"],"score":[0.40301774]},{"code":["MOIS"],"score":[0.38631032]},{"code":["OILS"],"score":[-0.36796631]},{"code":["ZINC"],"score":[0.34185954]},{"code":["PF_SOY"],"score":[-0.34110351]},{"code":["PF_POULT"],"score":[-0.33454652]},{"code":["PHOS"],"score":[0.3318609]},{"code":["LYCO"],"score":[0.30950573]},{"code":["S080"],"score":[-0.30872326]},{"code":["CHOLN"],"score":[0.22227668]},{"code":["SFAT"],"score":[-0.20630083]},{"code":["PF_SEAFD_HI"],"score":[-0.1599856]},{"code":["F_CITMLB"],"score":[-0.14507585]},{"code":["PF_EGGS"],"score":[-0.11359085]},{"code":["VC"],"score":[-0.10822366]},{"code":["SELE"],"score":[0.10779946]},{"code":["MAGN"],"score":[0.10771278]},{"code":["LZ"],"score":[0.10612827]},{"code":["G_WHOLE"],"score":[0.09597906]},{"code":["PF_MEAT"],"score":[-0.07525692]},{"code":["P184"],"score":[0.04334713]}]},"demo_hits":{"name":[[[[[[[["Example hit list"]]]]]]]],"data":[[[[[[[[["F_OTHER"]]]]]]]],[[[[[[[["FIBE"]]]]]]]],[[[[[[[["V_LEGUMES"]]]]]]]],[[[[[[[["PF_LEGUMES"]]]]]]]],[[[[[[[["F_TOTAL"]]]]]]]],[[[[[[[["MAGN"]]]]]]]],[[[[[[[["BCAR"]]]]]]]],[[[[[[[["POTA"]]]]]]]],[[[[[[[["PF_NUTSDS"]]]]]]]],[[[[[[[["FF"]]]]]]]],[[[[[[[["VK"]]]]]]]],[[[[[[[["D_YOGURT"]]]]]]]],[[[[[[[["P183"]]]]]]]],[[[[[[[["CARB"]]]]]]]],[[[[[[[["ACAR"]]]]]]]],[[[[[[[["ATOC"]]]]]]]],[[[[[[[["MOIS"]]]]]]]],[[[[[[[["OILS"]]]]]]]],[[[[[[[["SUGR"]]]]]]]],[[[[[[[["ALC"]]]]]]]],[[[[[[[["LZ"]]]]]]]],[[[[[[[["VC"]]]]]]]],[[[[[[[["F_CITMLB"]]]]]]]],[[[[[[[["V_TOTAL"]]]]]]]],[[[[[[[["S100"]]]]]]]],[[[[[[[["S080"]]]]]]]],[[[[[[[["V_DRKGR"]]]]]]]]]},"aliases":{"added sugars":[[[[["ADD_SUGARS"]]]]],"alcohol":[[[[["ALC"]]]]],"carbohydrate":[[[[["CARB"]]]]],"protein":[[[[["PROT"]]]]],"sugars":[[[[["SUGR"]]]]],"sugars, total":[[[[["SUGR"]]]]],"total fat":[[[[["TFAT"]]]]],"cured meats":[[[[["PF_CUREDMEAT"]]]]],"eggs":[[[[["PF_EGGS"]]]]],"beans/peas":[[[[["PF_LEGUMES"]]]]],"meat":[[[[["PF_MEAT"]]]]],"meat/poultry/seafood/organ/cured total":[[[[["PF_MPS_TOTAL"]]]]],"nuts and seeds":[[[[["PF_NUTSDS"]]]]],"organ meat":[[[[["PF_ORGAN"]]]]],"poultry":[[[[["PF_POULT"]]]]],"seafood high in n-3":[[[[["PF_SEAFD_HI"]]]]],"seafood low in n-3":[[[[["PF_SEAFD_LOW"]]]]],"soy products":[[[[["PF_SOY"]]]]],"total protein foods":[[[[["PF_TOTAL"]]]]],"cholesterol":[[[[["CHOLE"]]]]],"fatty acids, total monounsaturated":[[[[["MFAT"]]]]],"oils":[[[[["OILS"]]]]],"fatty acids, total polyunsaturated":[[[[["PFAT"]]]]],"fatty acids, total saturated":[[[[["SFAT"]]]]],"solid fats":[[[[["SOLID_FATS"]]]]],"butanoic acid":[[[[["S040"]]]]],"hexanoic acid":[[[[["S060"]]]]],"octanoic acid":[[[[["S080"]]]]],"decanoic acid":[[[[["S100"]]]]],"dodecanoic acid":[[[[["S120"]]]]],"tetradecanoic acid":[[[[["S140"]]]]],"hexadecanoic acid":[[[[["S160"]]]]],"octadecanoic acid":[[[[["S180"]]]]],"total sfa":[[[[["SFA"]]]]],"hexadecenoic acid":[[[[["M161"]]]]],"octadecenoic acid":[[[[["M181"]]]]],"eicosenoic acid":[[[[["M201"]]]]],"docosenoic acid":[[[[["M221"]]]]],"linoleic acid (la, n-6)":[[[[["P182"]]]]],"la":[[[[["P182"]]]]],"alpha-linolenic acid (ala, n-3)":[[[[["P183"]]]]],"ala":[[[[["P183"]]]]],"gla":[[[[["P183"]]]]],"octadecatetraenoic acid (sda, n-3)":[[[[["P184"]]]]],"sda":[[[[["P184"]]]]],"total lcpufa":[[[[["LC_PUFA"]]]]],"arachidonic acid (ara, n-6)":[[[[["P204"]]]]],"ara":[[[[["P204"]]]]],"eicosapentaenoic acid (epa, n-3)":[[[[["P205"]]]]],"epa":[[[[["P205"]]]]],"docosapentaenoic acid (dpa, n-3)":[[[[["P225"]]]]],"dpa":[[[[["P225"]]]]],"docosahexaenoic acid (dha, n-3)":[[[[["P226"]]]]],"dha":[[[[["P226"]]]]],"fiber, total dietary":[[[[["FIBE"]]]]],"alcoholic drinks":[[[[["A_DRINKS"]]]]],"caffeine":[[[[["CAFF"]]]]],"theobromine":[[[[["THEO"]]]]],"fruit juices":[[[[["F_JUICE"]]]]],"water (moisture)":[[[[["MOIS"]]]]],"calcium":[[[[["CALC"]]]]],"copper":[[[[["COPP"]]]]],"iron":[[[[["IRON"]]]]],"magnesium":[[[[["MAGN"]]]]],"phosphorus":[[[[["PHOS"]]]]],"potassium":[[[[["POTA"]]]]],"selenium":[[[[["SELE"]]]]],"sodium":[[[[["SODI"]]]]],"zinc":[[[[["ZINC"]]]]],"added vitamin b-12":[[[[["B12_ADD"]]]]],"choline, total":[[[[["CHOLN"]]]]],"folic acid (added)":[[[[["FA"]]]]],"folate, dfe":[[[[["FDFE"]]]]],"folate, food":[[[[["FF"]]]]],"folate, total":[[[[["FOLA"]]]]],"niacin (b3)":[[[[["NIAC"]]]]],"thiamin (b1)":[[[[["VB1"]]]]],"vitamin b-12":[[[[["VB12"]]]]],"riboflavin (b2)":[[[[["VB2"]]]]],"vitamin b-6":[[[[["VB6"]]]]],"vitamin c":[[[[["VC"]]]]],"carotene, alpha":[[[[["ACAR"]]]]],"vitamin e, alpha-tocopherol":[[[[["ATOC"]]]]],"carotene, beta":[[[[["BCAR"]]]]],"cryptoxanthin, beta":[[[[["CRYP"]]]]],"retinol":[[[[["RET"]]]]],"vitamin a, rae":[[[[["VARA"]]]]],"vitamin d (d2 + d3)":[[[[["VITD"]]]]],"added vitamin e":[[[[["VITE_ADD"]]]]],"vitamin k, phylloquinone":[[[[["VK"]]]]],"lycopene":[[[[["LYCO"]]]]],"lutein + zeaxanthin":[[[[["LZ"]]]]],"citrus, melons, berries":[[[[["F_CITMLB"]]]]],"other intact fruits":[[[[["F_OTHER"]]]]],"total fruits":[[[[["F_TOTAL"]]]]],"dark green vegetables":[[[[["V_DRKGR"]]]]],"beans/peas as vegetables":[[[[["V_LEGUMES"]]]]],"other vegetables":[[[[["V_OTHER"]]]]],"other red/orange vegetables":[[[[["V_REDOR_OTHER"]]]]],"tomatoes and tomato products":[[[[["V_REDOR_TOMATO"]]]]],"total red/orange vegetables":[[[[["V_REDOR_TOTAL"]]]]],"other starchy vegetables":[[[[["V_STARCHY_OTHER"]]]]],"white potatoes":[[[[["V_STARCHY_POTATO"]]]]],"total starchy vegetables":[[[[["V_STARCHY_TOTAL"]]]]],"total vegetables":[[[[["V_TOTAL"]]]]],"refined grains":[[[[["G_REFINED"]]]]],"total grains":[[[[["G_TOTAL"]]]]],"whole grains":[[[[["G_WHOLE"]]]]],"cheese":[[[[["D_CHEESE"]]]]],"fluid milk":[[[[["D_MILK"]]]]],"total dairy":[[[[["D_TOTAL"]]]]],"yogurt":[[[[["D_YOGURT"]]]]]},"syn":[{"k":["cherry"],"c":[["F_OTHER"]],"n":["Cherries are classified as 'other fruits' in ASA-24/FPED food groups"]},{"k":["cherries"],"c":[["F_OTHER"]],"n":["Cherries are classified as 'other fruits' in ASA-24/FPED food groups"]},{"k":["apple"],"c":[["F_OTHER"]],"n":["Apples are classified as 'other fruits'"]},{"k":["apples"],"c":[["F_OTHER"]],"n":["Apples are classified as 'other fruits'"]},{"k":["banana"],"c":[["F_OTHER"]],"n":["Bananas are classified as 'other fruits'"]},{"k":["bananas"],"c":[["F_OTHER"]],"n":["Bananas are classified as 'other fruits'"]},{"k":["grapes"],"c":[["F_OTHER"]],"n":["Grapes are classified as 'other fruits'"]},{"k":["peach"],"c":[["F_OTHER"]],"n":["Peaches are classified as 'other fruits'"]},{"k":["pear"],"c":[["F_OTHER"]],"n":["Pears are classified as 'other fruits'"]},{"k":["pineapple"],"c":[["F_OTHER"]],"n":["Pineapple is classified as 'other fruits'"]},{"k":["mango"],"c":[["F_OTHER"]],"n":["Mango is classified as 'other fruits'"]},{"k":["raisins"],"c":[["F_OTHER"]],"n":["Dried fruit is classified as 'other fruits'"]},{"k":["dried fruit"],"c":[["F_OTHER"]],"n":["Dried fruit is classified as 'other fruits'"]},{"k":["orange"],"c":[["F_CITMLB"]],"n":["Oranges are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["oranges"],"c":[["F_CITMLB"]],"n":["Oranges are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["lemon"],"c":[["F_CITMLB"]],"n":["Lemons are classified as citrus (F_CITMLB)"]},{"k":["lime"],"c":[["F_CITMLB"]],"n":["Limes are classified as citrus (F_CITMLB)"]},{"k":["grapefruit"],"c":[["F_CITMLB"]],"n":["Grapefruit is classified as citrus (F_CITMLB)"]},{"k":["watermelon"],"c":[["F_CITMLB"]],"n":["Melons are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["cantaloupe"],"c":[["F_CITMLB"]],"n":["Melons are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["melon"],"c":[["F_CITMLB"]],"n":["Melons are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["strawberry"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["strawberries"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["blueberry"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["blueberries"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["raspberry"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["raspberries"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["orange juice"],"c":[["F_JUICE"]],"n":["Fruit juice is classified separately as F_JUICE"]},{"k":["apple juice"],"c":[["F_JUICE"]],"n":["Fruit juice is classified separately as F_JUICE"]},{"k":["fruit juice"],"c":[["F_JUICE"]],"n":["Fruit juice is classified separately as F_JUICE"]},{"k":["juice"],"c":[["F_JUICE"]],"n":["Fruit juice is classified separately as F_JUICE"]},{"k":["fruit"],"c":[["F_TOTAL"]],"n":["Total fruit intake (all fruits)"]},{"k":["fruits"],"c":[["F_TOTAL"]],"n":["Total fruit intake (all fruits)"]},{"k":["berry"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["berries"],"c":[["F_CITMLB"]],"n":["Berries are classified as citrus, melons, and berries (F_CITMLB)"]},{"k":["tomato"],"c":[["V_REDOR_TOMATO"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Tomatoes are counted in red/orange vegetables (tomato subgroup) and in total vegetables"]},{"k":["tomatoes"],"c":[["V_REDOR_TOMATO"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Tomatoes are counted in red/orange vegetables (tomato subgroup) and in total vegetables"]},{"k":["tomato sauce"],"c":[["V_REDOR_TOMATO"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Tomato products are counted in red/orange vegetables (tomato subgroup)"]},{"k":["salsa"],"c":[["V_REDOR_TOMATO"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Salsa is counted in red/orange vegetables (tomato subgroup)"]},{"k":["broccoli"],"c":[["V_DRKGR"],["V_TOTAL"]],"n":["Broccoli is a dark-green vegetable"]},{"k":["spinach"],"c":[["V_DRKGR"],["V_TOTAL"]],"n":["Spinach is a dark-green vegetable"]},{"k":["kale"],"c":[["V_DRKGR"],["V_TOTAL"]],"n":["Kale is a dark-green vegetable"]},{"k":["collard greens"],"c":[["V_DRKGR"],["V_TOTAL"]],"n":["Collard greens are dark-green vegetables"]},{"k":["romaine"],"c":[["V_DRKGR"],["V_TOTAL"]],"n":["Romaine lettuce is a dark-green vegetable"]},{"k":["carrot"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Carrots are red/orange vegetables (other subgroup)"]},{"k":["carrots"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Carrots are red/orange vegetables (other subgroup)"]},{"k":["carrot juice"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Carrot juice is counted in red/orange vegetables"]},{"k":["pumpkin"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Pumpkin is a red/orange vegetable"]},{"k":["sweet potato"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Sweet potatoes are red/orange vegetables"]},{"k":["sweet potatoes"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Sweet potatoes are red/orange vegetables"]},{"k":["red pepper"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Red peppers are red/orange vegetables"]},{"k":["bell pepper"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Peppers are red/orange vegetables"]},{"k":["red peppers"],"c":[["V_REDOR_OTHER"],["V_REDOR_TOTAL"],["V_TOTAL"]],"n":["Red peppers are red/orange vegetables"]},{"k":["potato"],"c":[["V_STARCHY_POTATO"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["White potatoes are starchy vegetables (potato subgroup)"]},{"k":["potatoes"],"c":[["V_STARCHY_POTATO"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["White potatoes are starchy vegetables (potato subgroup)"]},{"k":["french fries"],"c":[["V_STARCHY_POTATO"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["French fries are counted as starchy vegetables (potato subgroup)"]},{"k":["hash browns"],"c":[["V_STARCHY_POTATO"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["Potatoes are starchy vegetables (potato subgroup)"]},{"k":["corn"],"c":[["V_STARCHY_OTHER"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["Corn is a starchy vegetable (other subgroup)"]},{"k":["green peas"],"c":[["V_STARCHY_OTHER"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["Green peas are starchy vegetables (other subgroup)"]},{"k":["lima beans"],"c":[["V_STARCHY_OTHER"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["Lima beans are starchy vegetables (other subgroup)"]},{"k":["plantains"],"c":[["V_STARCHY_OTHER"],["V_STARCHY_TOTAL"],["V_TOTAL"]],"n":["Plantains are starchy vegetables (other subgroup)"]},{"k":["beans"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Beans are counted both as legume vegetables and as legume protein"]},{"k":["black beans"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Beans are counted both as legume vegetables and as legume protein"]},{"k":["kidney beans"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Beans are counted both as legume vegetables and as legume protein"]},{"k":["pinto beans"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Beans are counted both as legume vegetables and as legume protein"]},{"k":["lentils"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Lentils are counted both as legume vegetables and as legume protein"]},{"k":["chickpeas"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Chickpeas are counted both as legume vegetables and as legume protein"]},{"k":["refried beans"],"c":[["V_LEGUMES"],["PF_LEGUMES"]],"n":["Refried beans are counted as legume vegetables and legume protein"]},{"k":["onion"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Onions are 'other' vegetables"]},{"k":["onions"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Onions are 'other' vegetables"]},{"k":["cucumber"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Cucumbers are 'other' vegetables"]},{"k":["zucchini"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Zucchini is an 'other' vegetable"]},{"k":["celery"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Celery is an 'other' vegetable"]},{"k":["cabbage"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Cabbage is an 'other' vegetable"]},{"k":["cauliflower"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Cauliflower is an 'other' vegetable"]},{"k":["asparagus"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Asparagus is an 'other' vegetable"]},{"k":["green beans"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Green beans are 'other' vegetables (not legumes in FPED)"]},{"k":["mushrooms"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Mushrooms are 'other' vegetables"]},{"k":["lettuce"],"c":[["V_OTHER"],["V_TOTAL"]],"n":["Lettuce (non-dark-green) is an 'other' vegetable"]},{"k":["vegetable"],"c":[["V_TOTAL"]],"n":["Total vegetable intake (all vegetables)"]},{"k":["vegetables"],"c":[["V_TOTAL"]],"n":["Total vegetable intake (all vegetables)"]},{"k":["veggies"],"c":[["V_TOTAL"]],"n":["Total vegetable intake (all vegetables)"]},{"k":["salad"],"c":[["V_TOTAL"]],"n":["Salad greens are counted in total vegetables"]},{"k":["bread"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Bread is a grain (refined unless whole-grain)"]},{"k":["rice"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Rice is a grain (refined unless brown/whole)"]},{"k":["pasta"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Pasta is a grain (refined unless whole-grain)"]},{"k":["noodles"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Noodles are grains (refined unless whole-grain)"]},{"k":["cereal"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Cereal is a grain (refined unless whole-grain)"]},{"k":["tortilla"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Tortillas are grains (refined unless whole-grain)"]},{"k":["bagel"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Bagels are grains (refined unless whole-grain)"]},{"k":["crackers"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Crackers are grains (refined unless whole-grain)"]},{"k":["pancake"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Pancakes are grains (refined unless whole-grain)"]},{"k":["waffle"],"c":[["G_TOTAL"],["G_REFINED"]],"n":["Waffles are grains (refined unless whole-grain)"]},{"k":["oatmeal"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Oatmeal is a whole grain"]},{"k":["oats"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Oats are whole grains"]},{"k":["brown rice"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Brown rice is a whole grain"]},{"k":["quinoa"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Quinoa is a whole grain"]},{"k":["whole wheat bread"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Whole-wheat bread is a whole grain"]},{"k":["whole grain"],"c":[["G_WHOLE"],["G_TOTAL"]],"n":["Whole grains are counted in G_WHOLE"]},{"k":["white bread"],"c":[["G_REFINED"],["G_TOTAL"]],"n":["White bread is a refined grain"]},{"k":["white rice"],"c":[["G_REFINED"],["G_TOTAL"]],"n":["White rice is a refined grain"]},{"k":["grain"],"c":[["G_TOTAL"]],"n":["Total grain intake (whole + refined)"]},{"k":["grains"],"c":[["G_TOTAL"]],"n":["Total grain intake (whole + refined)"]},{"k":["milk"],"c":[["D_MILK"],["D_TOTAL"]],"n":["Milk is counted in the milk subgroup and total dairy"]},{"k":["cheese"],"c":[["D_CHEESE"],["D_TOTAL"]],"n":["Cheese is counted in the cheese subgroup and total dairy"]},{"k":["yogurt"],"c":[["D_YOGURT"],["D_TOTAL"]],"n":["Yogurt is counted in the yogurt subgroup and total dairy"]},{"k":["dairy"],"c":[["D_TOTAL"]],"n":["Total dairy intake (milk, cheese, yogurt)"]},{"k":["ice cream"],"c":[["D_TOTAL"],["ADD_SUGARS"]],"n":["Ice cream counts as dairy and as added sugars"]},{"k":["egg"],"c":[["PF_EGGS"],["PF_TOTAL"]],"n":["Eggs are counted in the egg subgroup and total protein foods"]},{"k":["eggs"],"c":[["PF_EGGS"],["PF_TOTAL"]],"n":["Eggs are counted in the egg subgroup and total protein foods"]},{"k":["omelet"],"c":[["PF_EGGS"],["PF_TOTAL"]],"n":["Eggs are counted in the egg subgroup and total protein foods"]},{"k":["chicken"],"c":[["PF_POULT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Chicken is poultry (meat/poultry/seafood and total protein)"]},{"k":["turkey"],"c":[["PF_POULT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Turkey is poultry (meat/poultry/seafood and total protein)"]},{"k":["poultry"],"c":[["PF_POULT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Poultry is counted in the poultry subgroup"]},{"k":["beef"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Beef is red meat (meat/poultry/seafood and total protein)"]},{"k":["pork"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Pork is red meat (meat/poultry/seafood and total protein)"]},{"k":["lamb"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Lamb is red meat (meat/poultry/seafood and total protein)"]},{"k":["veal"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Veal is red meat (meat/poultry/seafood and total protein)"]},{"k":["steak"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Steak is red meat (meat/poultry/seafood and total protein)"]},{"k":["hamburger"],"c":[["PF_MEAT"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Hamburger is red meat (meat/poultry/seafood and total protein)"]},{"k":["meat"],"c":[["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Meat is counted in meat/poultry/seafood and total protein foods"]},{"k":["bacon"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Bacon is cured/processed meat"]},{"k":["sausage"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Sausage is cured/processed meat"]},{"k":["ham"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Ham is cured/processed meat"]},{"k":["hot dog"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Hot dogs are cured/processed meat"]},{"k":["hot dogs"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Hot dogs are cured/processed meat"]},{"k":["deli meat"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Deli meats are cured/processed meat"]},{"k":["salami"],"c":[["PF_CUREDMEAT"],["PF_MPS_TOTAL"]],"n":["Salami is cured/processed meat"]},{"k":["liver"],"c":[["PF_ORGAN"],["PF_TOTAL"]],"n":["Liver is an organ meat"]},{"k":["organ meat"],"c":[["PF_ORGAN"],["PF_TOTAL"]],"n":["Organ meats are counted in the organ subgroup"]},{"k":["fish"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Fish is seafood (high omega-3 unless specified lean)"]},{"k":["salmon"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Salmon is high-omega-3 seafood"]},{"k":["tuna"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Tuna is high-omega-3 seafood"]},{"k":["trout"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Trout is high-omega-3 seafood"]},{"k":["sardines"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Sardines are high-omega-3 seafood"]},{"k":["mackerel"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Mackerel is high-omega-3 seafood"]},{"k":["herring"],"c":[["PF_SEAFD_HI"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Herring is high-omega-3 seafood"]},{"k":["shrimp"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Shrimp is low-omega-3 seafood"]},{"k":["cod"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Cod is low-omega-3 seafood"]},{"k":["tilapia"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Tilapia is low-omega-3 seafood"]},{"k":["shellfish"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Shellfish is generally low-omega-3 seafood"]},{"k":["crab"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Crab is low-omega-3 seafood"]},{"k":["lobster"],"c":[["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Lobster is low-omega-3 seafood"]},{"k":["seafood"],"c":[["PF_SEAFD_HI"],["PF_SEAFD_LOW"],["PF_MPS_TOTAL"],["PF_TOTAL"]],"n":["Seafood spans high- and low-omega-3 subgroups"]},{"k":["nuts"],"c":[["PF_NUTSDS"]],"n":["Nuts are counted in nuts/seeds/soy protein"]},{"k":["almonds"],"c":[["PF_NUTSDS"]],"n":["Almonds are counted in nuts/seeds/soy protein"]},{"k":["walnuts"],"c":[["PF_NUTSDS"]],"n":["Walnuts are counted in nuts/seeds/soy protein"]},{"k":["cashews"],"c":[["PF_NUTSDS"]],"n":["Cashews are counted in nuts/seeds/soy protein"]},{"k":["peanuts"],"c":[["PF_NUTSDS"]],"n":["Peanuts are counted in nuts/seeds/soy protein"]},{"k":["peanut butter"],"c":[["PF_NUTSDS"]],"n":["Peanut butter is counted in nuts/seeds/soy protein"]},{"k":["seeds"],"c":[["PF_NUTSDS"]],"n":["Seeds are counted in nuts/seeds/soy protein"]},{"k":["soy"],"c":[["PF_SOY"],["PF_NUTSDS"]],"n":["Soy foods are counted in the soy subgroup"]},{"k":["tofu"],"c":[["PF_SOY"],["PF_NUTSDS"]],"n":["Tofu is a soy food"]},{"k":["tempeh"],"c":[["PF_SOY"],["PF_NUTSDS"]],"n":["Tempeh is a soy food"]},{"k":["edamame"],"c":[["PF_SOY"],["PF_NUTSDS"],["V_LEGUMES"]],"n":["Edamame is a soy food and legume vegetable"]},{"k":["soy milk"],"c":[["PF_SOY"],["PF_NUTSDS"]],"n":["Soy milk is counted in the soy protein subgroup"]},{"k":["oil"],"c":[["OILS"]],"n":["Oils are counted as added oils (not solid fats)"]},{"k":["olive oil"],"c":[["OILS"]],"n":["Olive oil is counted as added oil"]},{"k":["canola oil"],"c":[["OILS"]],"n":["Canola oil is counted as added oil"]},{"k":["vegetable oil"],"c":[["OILS"]],"n":["Vegetable oil is counted as added oil"]},{"k":["butter"],"c":[["SOLID_FATS"]],"n":["Butter is a solid fat"]},{"k":["lard"],"c":[["SOLID_FATS"]],"n":["Lard is a solid fat"]},{"k":["shortening"],"c":[["SOLID_FATS"]],"n":["Shortening is a solid fat"]},{"k":["margarine"],"c":[["SOLID_FATS"]],"n":["Stick margarine is a solid fat"]},{"k":["saturated fat"],"c":[["SFA"],["SFAT"]],"n":["Saturated fat intake (SFA) and total saturated fatty acids (SFAT)"]},{"k":["monounsaturated fat"],"c":[["MFAT"]],"n":["Monounsaturated fat intake"]},{"k":["polyunsaturated fat"],"c":[["PFAT"]],"n":["Polyunsaturated fat intake"]},{"k":["total fat"],"c":[["TFAT"]],"n":["Total fat intake"]},{"k":["fat"],"c":[["TFAT"]],"n":["Total fat intake"]},{"k":["cholesterol"],"c":[["CHOLE"]],"n":["Dietary cholesterol intake"]},{"k":["carbohydrate"],"c":[["CARB"]],"n":["Total carbohydrate intake"]},{"k":["carbs"],"c":[["CARB"]],"n":["Total carbohydrate intake"]},{"k":["sugar"],"c":[["SUGR"],["ADD_SUGARS"]],"n":["Total sugars and added sugars"]},{"k":["added sugar"],"c":[["ADD_SUGARS"]],"n":["Added sugars (not naturally occurring)"]},{"k":["added sugars"],"c":[["ADD_SUGARS"]],"n":["Added sugars (not naturally occurring)"]},{"k":["candy"],"c":[["ADD_SUGARS"]],"n":["Candy is a source of added sugars"]},{"k":["soda"],"c":[["ADD_SUGARS"]],"n":["Sugar-sweetened beverages are added sugars"]},{"k":["soft drink"],"c":[["ADD_SUGARS"]],"n":["Sugar-sweetened beverages are added sugars"]},{"k":["sweets"],"c":[["ADD_SUGARS"]],"n":["Sweets are a source of added sugars"]},{"k":["dessert"],"c":[["ADD_SUGARS"]],"n":["Desserts are a source of added sugars"]},{"k":["cake"],"c":[["ADD_SUGARS"]],"n":["Cakes are a source of added sugars"]},{"k":["cookie"],"c":[["ADD_SUGARS"]],"n":["Cookies are a source of added sugars"]},{"k":["cookies"],"c":[["ADD_SUGARS"]],"n":["Cookies are a source of added sugars"]},{"k":["fiber"],"c":[["FIBE"]],"n":["Dietary fiber intake"]},{"k":["dietary fiber"],"c":[["FIBE"]],"n":["Dietary fiber intake"]},{"k":["alcohol"],"c":[["ALC"]],"n":["Alcohol intake"]},{"k":["beer"],"c":[["ALC"]],"n":["Beer is alcohol"]},{"k":["wine"],"c":[["ALC"]],"n":["Wine is alcohol"]},{"k":["liquor"],"c":[["ALC"]],"n":["Distilled spirits are alcohol"]},{"k":["coffee"],"c":[["CAFF"]],"n":["Coffee is a caffeine source"]},{"k":["espresso"],"c":[["CAFF"]],"n":["Espresso is a caffeine source"]},{"k":["cola"],"c":[["CAFF"]],"n":["Colas are a caffeine source"]},{"k":["energy drink"],"c":[["CAFF"]],"n":["Energy drinks are a caffeine source"]},{"k":["tea"],"c":[["CAFF"],["THEO"]],"n":["Tea contains caffeine and theobromine"]},{"k":["green tea"],"c":[["CAFF"],["THEO"]],"n":["Tea contains caffeine and theobromine"]},{"k":["black tea"],"c":[["CAFF"],["THEO"]],"n":["Tea contains caffeine and theobromine"]},{"k":["water"],"c":[["MOIS"]],"n":["Water contributes to total moisture"]},{"k":["moisture"],"c":[["MOIS"]],"n":["Total moisture (water) intake"]},{"k":["omega-3"],"c":[["P205"],["P225"],["P226"],["P184"]],"n":["Omega-3 fatty acids: EPA (P205), DPA (P225), DHA (P226), SDA (P184)"]},{"k":["omega 3"],"c":[["P205"],["P225"],["P226"],["P184"]],"n":["Omega-3 fatty acids: EPA (P205), DPA (P225), DHA (P226), SDA (P184)"]},{"k":["n-3"],"c":[["P205"],["P225"],["P226"],["P184"]],"n":["Omega-3 fatty acids: EPA (P205), DPA (P225), DHA (P226), SDA (P184)"]},{"k":["fish oil"],"c":[["P205"],["P226"],["PF_SEAFD_HI"]],"n":["Fish oil provides EPA (P205) and DHA (P226)"]},{"k":["omega-6"],"c":[["P182"],["P183"],["P204"]],"n":["Omega-6 fatty acids: linoleic (P182), gamma-linolenic (P183), arachidonic (P204)"]},{"k":["omega 6"],"c":[["P182"],["P183"],["P204"]],"n":["Omega-6 fatty acids: linoleic (P182), gamma-linolenic (P183), arachidonic (P204)"]},{"k":["n-6"],"c":[["P182"],["P183"],["P204"]],"n":["Omega-6 fatty acids: linoleic (P182), gamma-linolenic (P183), arachidonic (P204)"]},{"k":["linoleic acid"],"c":[["P182"]],"n":["Linoleic acid is P182"]},{"k":["gamma linolenic acid"],"c":[["P183"]],"n":["Gamma-linolenic acid is P183"]},{"k":["arachidonic acid"],"c":[["P204"]],"n":["Arachidonic acid is P204"]},{"k":["eicosapentaenoic acid"],"c":[["P205"]],"n":["Eicosapentaenoic acid (EPA) is P205"]},{"k":["docosahexaenoic acid"],"c":[["P226"]],"n":["Docosahexaenoic acid (DHA) is P226"]},{"k":["docosapentaenoic acid"],"c":[["P225"]],"n":["Docosapentaenoic acid (DPA) is P225"]},{"k":["stearidonic acid"],"c":[["P184"]],"n":["Stearidonic acid (SDA) is P184"]},{"k":["oleic acid"],"c":[["M181"]],"n":["Oleic acid (C18:1) is M181"]},{"k":["palmitoleic acid"],"c":[["M161"]],"n":["Palmitoleic acid (C16:1) is M161"]},{"k":["gondoic acid"],"c":[["M201"]],"n":["Gondoic acid (C20:1) is M201"]},{"k":["erucic acid"],"c":[["M221"]],"n":["Erucic acid (C22:1) is M221"]},{"k":["butyric acid"],"c":[["S040"]],"n":["Butyric acid (C4:0) is S040"]},{"k":["caproic acid"],"c":[["S060"]],"n":["Caproic acid (C6:0) is S060"]},{"k":["caprylic acid"],"c":[["S080"]],"n":["Caprylic acid (C8:0) is S080"]},{"k":["capric acid"],"c":[["S100"]],"n":["Capric acid (C10:0) is S100"]},{"k":["lauric acid"],"c":[["S120"]],"n":["Lauric acid (C12:0) is S120"]},{"k":["myristic acid"],"c":[["S140"]],"n":["Myristic acid (C14:0) is S140"]},{"k":["palmitic acid"],"c":[["S160"]],"n":["Palmitic acid (C16:0) is S160"]},{"k":["stearic acid"],"c":[["S180"]],"n":["Stearic acid (C18:0) is S180"]},{"k":["mufa"],"c":[["M161"],["M181"],["M201"],["M221"]],"n":["Monounsaturated fatty acids (individual isomers)"]},{"k":["pufa"],"c":[["P182"],["P183"],["P184"],["P204"],["P205"],["P225"],["P226"]],"n":["Polyunsaturated fatty acids (individual species)"]},{"k":["salt"],"c":[["SODI"]],"n":["Salt (NaCl) intake is tracked as sodium"]},{"k":["sodium"],"c":[["SODI"]],"n":["Sodium intake"]},{"k":["potassium"],"c":[["POTA"]],"n":["Potassium intake"]},{"k":["calcium"],"c":[["CALC"]],"n":["Calcium intake"]},{"k":["magnesium"],"c":[["MAGN"]],"n":["Magnesium intake"]},{"k":["phosphorus"],"c":[["PHOS"]],"n":["Phosphorus intake"]},{"k":["iron"],"c":[["IRON"]],"n":["Iron intake"]},{"k":["zinc"],"c":[["ZINC"]],"n":["Zinc intake"]},{"k":["copper"],"c":[["COPP"]],"n":["Copper intake"]},{"k":["selenium"],"c":[["SELE"]],"n":["Selenium intake"]},{"k":["vitamin a"],"c":[["VARA"],["RET"],["BCAR"]],"n":["Vitamin A: total (VARA), preformed retinol (RET), beta-carotene (BCAR)"]},{"k":["vitamin c"],"c":[["VC"]],"n":["Vitamin C intake"]},{"k":["vitamin d"],"c":[["VITD"]],"n":["Vitamin D intake"]},{"k":["vitamin e"],"c":[["ATOC"],["VITE_ADD"]],"n":["Vitamin E: alpha-tocopherol (ATOC) and added (VITE_ADD)"]},{"k":["vitamin k"],"c":[["VK"]],"n":["Vitamin K intake"]},{"k":["folate"],"c":[["FOLA"],["FA"],["FDFE"]],"n":["Folate: total (FOLA), folic acid (FA), folate DFE (FDFE)"]},{"k":["folic acid"],"c":[["FA"]],"n":["Folic acid (FA)"]},{"k":["vitamin b12"],"c":[["VB12"],["B12_ADD"]],"n":["Vitamin B12: total (VB12) and added (B12_ADD)"]},{"k":["vitamin b6"],"c":[["VB6"]],"n":["Vitamin B6 intake"]},{"k":["thiamin"],"c":[["VB1"]],"n":["Thiamin (vitamin B1)"]},{"k":["riboflavin"],"c":[["VB2"]],"n":["Riboflavin (vitamin B2)"]},{"k":["niacin"],"c":[["NIAC"]],"n":["Niacin intake"]},{"k":["choline"],"c":[["CHOLN"]],"n":["Choline intake"]},{"k":["lycopene"],"c":[["LYCO"]],"n":["Lycopene intake"]},{"k":["lutein"],"c":[["LZ"]],"n":["Lutein + zeaxanthin intake"]},{"k":["zeaxanthin"],"c":[["LZ"]],"n":["Lutein + zeaxanthin intake"]},{"k":["beta-carotene"],"c":[["BCAR"]],"n":["Beta-carotene intake"]},{"k":["beta carotene"],"c":[["BCAR"]],"n":["Beta-carotene intake"]},{"k":["alpha-carotene"],"c":[["ACAR"]],"n":["Alpha-carotene intake"]},{"k":["cryptoxanthin"],"c":[["CRYP"]],"n":["Beta-cryptoxanthin intake"]},{"k":["carotenoid"],"c":[["ACAR"],["BCAR"],["CRYP"],["LYCO"],["LZ"]],"n":["Carotenoids: alpha- and beta-carotene, cryptoxanthin, lycopene, lutein+zeaxanthin"]},{"k":["carotenoids"],"c":[["ACAR"],["BCAR"],["CRYP"],["LYCO"],["LZ"]],"n":["Carotenoids: alpha- and beta-carotene, cryptoxanthin, lycopene, lutein+zeaxanthin"]},{"k":["antioxidant"],"c":[["ATOC"],["VC"],["SELE"],["LYCO"],["LZ"]],"n":["Antioxidant-related nutrients: vitamin E, vitamin C, selenium, lycopene, lutein"]},{"k":["antioxidants"],"c":[["ATOC"],["VC"],["SELE"],["LYCO"],["LZ"]],"n":["Antioxidant-related nutrients: vitamin E, vitamin C, selenium, lycopene, lutein"]},{"k":["protein"],"c":[["PROT"]],"n":["Total protein intake"]}],"demo_smart":["ARA  2.31","DHA  -3.15","EPA  -2.87","tomamto  -1.87","cherry, tomato","spinach  -1.42","broccoli  -0.98","salmon  -2.05","fish oil  -1.63","walnuts  -1.21","coffee  1.74","beer  0.88","bacon  1.95","white bread  1.12","soda  1.58","ice cream  0.77","butter  1.33","salt  2.60","sweet potato  -1.09","lentils  -0.85","yogurt  -0.64","eggs  0.52","olive oil  -0.71","fiber  -1.35","vitamin c  -0.93","folate  -1.58","omega-3  -2.44","saturated fat  1.71","added sugar  1.86","potassium  -1.27","magnesium  -0.89","xyzzy"]};
+const NSEA_DB_XLSX_B64 = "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";
+</script>
+<script>
+// NSEA engine (JavaScript) — identical algorithm to nsea_reference.R
+// GSEA-style: weighted running-sum ES (p=1), nutrient-label permutation,
+// same-sign permutation p, NES, BH-FDR, leading edge.
+"use strict";
+
+function rankNutrients(items) {
+  // items: [{code, score}] -> sorted by score desc, ties by input order
+  var idx = items.map(function (_, i) { return i; });
+  idx.sort(function (a, b) {
+    var d = items[b].score - items[a].score;
+    return d !== 0 ? d : a - b;
+  });
+  return idx.map(function (i) { return items[i]; });
+}
+
+function computeES(codes, w, inSet) {
+  // codes: sorted codes; w: |score|^p aligned; inSet: boolean array
+  var Nh = 0, Nm = 0, i;
+  for (i = 0; i < inSet.length; i++) {
+    if (inSet[i]) Nh += w[i]; else Nm++;
+  }
+  if (Nh === 0 || Nm === 0) return { es: NaN, running: null, peak: -1 };
+  var rs = 0, maxRs = -Infinity, minRs = Infinity, imax = -1, imin = -1;
+  var running = new Array(inSet.length);
+  for (i = 0; i < inSet.length; i++) {
+    rs += inSet[i] ? w[i] / Nh : -1 / Nm;
+    running[i] = rs;
+    if (rs > maxRs) { maxRs = rs; imax = i; }
+    if (rs < minRs) { minRs = rs; imin = i; }
+  }
+  if (Math.abs(maxRs) >= Math.abs(minRs)) return { es: maxRs, running: running, peak: imax };
+  return { es: minRs, running: running, peak: imin };
+}
+
+function nseaRun(items, sets, opts) {
+  // items: [{code, score}]; sets: {name: [codes]}
+  // opts: {nperm, minSize, maxSize, onProgress}
+  opts = opts || {};
+  var nperm = opts.nperm || 10000,
+      minSize = opts.minSize != null ? opts.minSize : 3,
+      maxSize = opts.maxSize != null ? opts.maxSize : 50,
+      wpow = opts.wpow != null ? opts.wpow : 1,   // 1 = weighted (GSEA default), 0 = classic (unweighted)
+      onProgress = opts.onProgress || null;
+
+  var sorted = rankNutrients(items);
+  var codes = sorted.map(function (d) { return d.code; });
+  var scores = sorted.map(function (d) { return d.score; });
+  var N = codes.length;
+  var w0 = scores.map(function (s) { return Math.pow(Math.abs(s), wpow); });
+  var codeIdx = {};
+  codes.forEach(function (c, i) { codeIdx[c] = i; });
+
+  var setNames = [], membership = [], excluded = [];
+  Object.keys(sets).forEach(function (name) {
+    var mem = new Array(N).fill(false), k = 0;
+    sets[name].forEach(function (c) {
+      if (codeIdx[c] != null) { mem[codeIdx[c]] = true; k++; }
+    });
+    if (k >= minSize && k <= maxSize) { setNames.push(name); membership.push(mem); }
+    else excluded.push({ set: name, size: k });
+  });
+
+  // observed
+  var obs = membership.map(function (mem) {
+    return computeES(codes, w0, mem);
+  });
+
+  // null: nutrient-label permutation — shuffle which nutrients occupy which
+  // ranked positions (permute membership over the fixed sorted ranking),
+  // equivalent to GSEA gene-set permutation for a ranked list
+  var nullEs = setNames.map(function () { return new Array(nperm); });
+  var idx = new Array(N);
+  for (var i0 = 0; i0 < N; i0++) idx[i0] = i0;
+  var memPerm = membership.map(function (m) { return new Array(N); });
+  for (var b = 0; b < nperm; b++) {
+    // Fisher-Yates shuffle of positions
+    for (var i = N - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    for (var s0 = 0; s0 < membership.length; s0++) {
+      var src = membership[s0], dst = memPerm[s0];
+      for (var i1 = 0; i1 < N; i1++) dst[i1] = src[idx[i1]];
+      nullEs[s0][b] = computeES(codes, w0, dst).es;
+    }
+    if (onProgress && b % 500 === 499) onProgress(b + 1, nperm);
+  }
+
+  var results = setNames.map(function (name, s) {
+    var e = obs[s].es, nul = nullEs[s];
+    var posSum = 0, posN = 0, negSum = 0, negN = 0, p, nes;
+    for (var b2 = 0; b2 < nperm; b2++) {
+      if (nul[b2] >= 0) { posSum += nul[b2]; posN++; }
+      else { negSum += nul[b2]; negN++; }
+    }
+    if (e >= 0) {
+      nes = posN ? e / (posSum / posN) : NaN;
+      var cnt = 0; for (var b3 = 0; b3 < nperm; b3++) if (nul[b3] >= e) cnt++;
+      p = posN ? cnt / posN : 0;
+    } else {
+      nes = negN ? e / Math.abs(negSum / negN) : NaN;
+      var cnt2 = 0; for (var b4 = 0; b4 < nperm; b4++) if (nul[b4] <= e) cnt2++;
+      p = negN ? cnt2 / negN : 0;
+    }
+    // leading edge
+    var pk = obs[s].peak, le = [];
+    if (e >= 0) {
+      for (var i2 = 0; i2 <= pk; i2++) if (membership[s][i2]) le.push(codes[i2]);
+    } else {
+      for (var i3 = pk; i3 < N; i3++) if (membership[s][i3]) le.push(codes[i3]);
+    }
+    return { set: name, size: membership[s].filter(Boolean).length,
+             ES: e, NES: nes, p: p, leadingEdge: le, running: obs[s].running };
+  });
+
+  // Benjamini-Hochberg across sets
+  var order = results.map(function (_, i) { return i; })
+    .sort(function (a, b) { return results[a].p - results[b].p; });
+  var m = results.length, prev = 1;
+  for (var k2 = m - 1; k2 >= 0; k2--) {
+    var r = results[order[k2]];
+    var v = Math.min(prev, r.p * m / (k2 + 1));
+    r.FDR = v; prev = v;
+  }
+  results.sort(function (a, b) { return Math.abs(b.NES) - Math.abs(a.NES); });
+
+  return { results: results, excluded: excluded, codes: codes, scores: scores };
+}
+
+// ---- Over-representation analysis (codes only) ----
+function lgamma(z) {
+  // Lanczos approximation (g=7, n=9)
+  var g = 7,
+      coef = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+              771.32342877765313, -176.61502916214059, 12.507343278686905,
+              -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function gamma(x) {
+    if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
+    x -= 1;
+    var a = coef[0], t = x + g + 0.5, i;
+    for (i = 1; i < 9; i++) a += coef[i] / (x + i);
+    return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
+  }
+  return Math.log(Math.abs(gamma(z)));
+}
+function logChoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }
+
+function oraRun(hitCodes, sets, background, opts) {
+  // hitCodes: array of nutrient codes (the user's significant list)
+  // background: array of all codes in the measured universe
+  opts = opts || {};
+  var bg = {}, i;
+  for (i = 0; i < background.length; i++) bg[background[i]] = true;
+  var hit = {};
+  var hits = [];
+  for (i = 0; i < hitCodes.length; i++) {
+    if (bg[hitCodes[i]] && !hit[hitCodes[i]]) { hit[hitCodes[i]] = true; hits.push(hitCodes[i]); }
+  }
+  var B = background.length, h = hits.length;
+  var results = [], excluded = [];
+  Object.keys(sets).forEach(function (name) {
+    var k = 0, x = 0;
+    sets[name].forEach(function (c) {
+      if (bg[c]) { k++; if (hit[c]) x++; }
+    });
+    if (k === 0) { excluded.push({ set: name, size: 0 }); return; }
+    // one-sided Fisher / hypergeometric P(X >= x), X ~ Hypergeom(B, h, k)
+    var p = 0, top = Math.min(h, k);
+    if (x <= top) {
+      for (var j = x; j <= top; j++) {
+        p += Math.exp(logChoose(h, j) + logChoose(B - h, k - j) - logChoose(B, k));
+      }
+    }
+    p = Math.min(1, p);
+    results.push({ set: name, size: k, hits: x, expected: h * k / B,
+                   fold: x > 0 ? (x / h) / (k / B) : 0, p: p });
+  });
+  // BH-FDR
+  var order = results.map(function (_, j) { return j; })
+    .sort(function (a, b) { return results[a].p - results[b].p; });
+  var m = results.length, prev = 1;
+  for (var k2 = m - 1; k2 >= 0; k2--) {
+    var r = results[order[k2]];
+    var v = Math.min(prev, r.p * m / (k2 + 1));
+    r.FDR = v; prev = v;
+  }
+  results.sort(function (a, b) { return a.p - b.p; });
+  return { mode: "ora", results: results, excluded: excluded,
+           nHits: h, nBackground: B, unmatched: hitCodes.filter(function (c) { return !bg[c]; }) };
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { nseaRun: nseaRun, oraRun: oraRun, computeES: computeES, rankNutrients: rankNutrients };
+
+// ---- smart matching (mode 3): offline AI-style nutrient/food matching ----
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+function smartParse(text, data) {
+  const dict = data.dict || {}, aliases = data.aliases || {}, syn = data.syn || [];
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const codes = new Set(Object.keys(dict));
+  const aliasMap = {};
+  for (const [nm, c] of Object.entries(aliases)) {
+    const cc = Array.isArray(c) ? c : [c];
+    aliasMap[norm(nm)] = cc.map(String);
+  }
+  const synMap = {};
+  for (const e of syn) synMap[norm(e.k)] = { c: e.c.map(String), n: e.n || "" };
+  const universe = [];
+  for (const c of codes) universe.push({ k: norm(c), code: [c], how: "code", note: "" });
+  for (const [nm, c] of Object.entries(aliasMap)) universe.push({ k: nm, code: c, how: "name", note: "" });
+  for (const [nm, e] of Object.entries(synMap)) universe.push({ k: nm, code: e.c, how: "term", note: e.n });
+
+  function matchToken(tok) {
+    const t = norm(tok);
+    if (!t) return [];
+    const out = new Map();
+    const add = (code, how, note) => {
+      if (!code || !codes.has(code)) return;
+      if (!out.has(code)) out.set(code, { code: code, how: how, note: note || "" });
+    };
+    if (codes.has(t.toUpperCase())) add(t.toUpperCase(), "exact code", "Input is a standard ASA-24 nutrient code");
+    if (aliasMap[t]) aliasMap[t].forEach(c => add(c, "exact name", "Standard nutrient name or abbreviation"));
+    if (synMap[t]) synMap[t].c.forEach(c => add(c, "food/description term", synMap[t].n));
+    if (t.length >= 4) {
+      for (const u of universe) {
+        if (u.k.length < 4 || u.k === t) continue;
+        if (u.k.includes(t) || t.includes(u.k)) {
+          u.code.forEach(c => add(c, "partial match (\u201C" + u.k + "\u201D)", u.note));
+        }
+      }
+    }
+    if (!out.size) {
+      let best = Infinity, cands = [];
+      for (const u of universe) {
+        const d = lev(t, u.k);
+        const tol = u.k.length <= 5 ? 1 : 2;
+        if (d <= tol) {
+          if (d < best) { best = d; cands = []; }
+          if (d === best) cands.push(u);
+        }
+      }
+      for (const u of cands.slice(0, 6)) {
+        u.code.forEach(c => add(c, "closest match (\u201C" + u.k + "\u201D, edit distance " + best + ")", u.note));
+      }
+    }
+    return Array.from(out.values()).slice(0, 10);
+  }
+
+  const rows = [], unmatched = [];
+  let hasValue = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    for (let chunk of line.split(/[,;]/)) {
+      chunk = chunk.trim();
+      if (!chunk) continue;
+      const f = chunk.split(/\s+/);
+      let value = null;
+      const last = f[f.length - 1];
+      if (f.length > 1 && isFinite(parseFloat(last)) && /^[-+]?[0-9.eE+-]+$/.test(last)) {
+        value = parseFloat(last); f.pop(); hasValue = true;
+      }
+      const name = f.join(" ");
+      if (!name) continue;
+      const matches = matchToken(name);
+      if (matches.length) rows.push({ input: chunk, value: value, matches: matches });
+      else unmatched.push(chunk);
+    }
+  }
+  return { mode: hasValue ? "gsea" : "ora", rows: rows, unmatched: unmatched };
+}
+
+</script>
+<script>
+(function () {
+  const dict = NSEA_DATA.dict;
+  const sets = {};
+  for (const [k, v] of Object.entries(NSEA_DATA.sets)) sets[k] = Array.isArray(v) ? v : [v];
+  const knownCodes = new Set(Object.keys(dict));
+
+  let items = null, fileName = "", lastRun = null, selectedRow = null;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  function codeName(c) { return dict[c] ? dict[c].name[0] : null; }
+  function currentMode() { return $("mode").value; }
+
+  // ---- file loading ----
+  const ALIAS = {};
+  for (const [nm, code] of Object.entries(NSEA_DATA.aliases || {})) ALIAS[normName(nm)] = code;
+  function normName(x) { return String(x).toLowerCase().replace(/\s+/g, " ").trim(); }
+  function lookupCode(token) {
+    const t = String(token).trim();
+    if (knownCodes.has(t)) return t;                    // exact code
+    if (ALIAS[normName(t)]) return ALIAS[normName(t)];  // known name / abbreviation
+    return null;
+  }
+
+  function parseInput(text, label) {
+    const ora = currentMode() === "ora";
+    const rows = [], codes = [];
+    const seen = new Set(), unknown = [];
+    let nComputed = 0;
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (ora) {
+        // one entry per line: code or name; fall back to comma-splitting
+        let pieces = [line];
+        if (!lookupCode(line)) {
+          const toks = line.split(/[\t\s]+/).filter(Boolean);
+          if (toks.length > 1 && lookupCode(toks[0])) pieces = [toks[0]];          // 3-column row: keep identifier, ignore value columns
+          else if (line.includes(",")) pieces = line.split(/,+/);                   // comma-separated list
+        }
+        for (let piece of pieces) {
+          piece = piece.trim().replace(/^[;]+|[;]+$/g, "").trim();
+          if (!piece) continue;
+          const code = lookupCode(piece);
+          if (code) { if (!seen.has(code)) { seen.add(code); codes.push(code); } }
+          else unknown.push(piece);
+        }
+      } else {
+        // accepted formats, tab/space or comma separated:
+        //   3 columns: name/code, coefficient (beta), p-value  -> r = sign(beta) x [-log10(p)]
+        //   2 columns: name/code, pre-computed ranking value
+        let f = line.includes("\t") ? line.split(/[\t]+/) :
+                (line.includes(",") ? line.split(/,+/) : line.split(/[\s]+/));
+        f = f.map(s => s.trim()).filter(Boolean);
+        if (f.length < 2) continue;
+        let score, namePart, computed = false;
+        if (f.length >= 3) {
+          const beta = parseFloat(f[f.length - 2]);
+          const p = parseFloat(f[f.length - 1]);
+          if (isFinite(beta) && isFinite(p) && p > 0 && p <= 1) {
+            score = (beta < 0 ? -1 : beta > 0 ? 1 : 0) * (-Math.log10(Math.max(p, 1e-300)));
+            namePart = f.slice(0, f.length - 2).join(" ");
+            computed = true;
+            nComputed++;
+          }
+        }
+        if (!computed) {
+          score = parseFloat(f[f.length - 1]);
+          if (!isFinite(score)) continue;
+          namePart = f.slice(0, f.length - 1).join(" ");
+        }
+        const code = lookupCode(namePart);
+        if (seen.has(code || namePart)) continue;
+        if (!code) { unknown.push(namePart); continue; }
+        seen.add(code);
+        rows.push({ code: code, score: score });
+      }
+    }
+    if (ora) {
+      if (codes.length < 2) throw new Error("Fewer than 2 recognized nutrient codes/names found — paste one per line.");
+      items = codes; fileName = label;
+      $("fileInfo").innerHTML = "<b>" + esc(label) + "</b> — " + codes.length +
+        " nutrient codes loaded (over-representation mode)" +
+        (unknown.length ? "; " + unknown.length + " unrecognized (ignored): " + esc(unknown.join(", ")) : "");
+    } else {
+      if (rows.length < 10) throw new Error("Fewer than 10 valid rows found — expected lines like \"DHA  0.42  0.003\" (name, coefficient, p-value) or \"P226  -1.0865\" (name, ranking value).");
+      items = rows; fileName = label;
+      $("fileInfo").innerHTML = "<b>" + esc(label) + "</b> — " + rows.length +
+        " nutrients loaded" +
+        (nComputed ? " (ranking values calculated as sign(&beta;) &times; [&minus;log<sub>10</sub>(p)] from coefficient &amp; p-value)" : "") +
+        (unknown.length ? "; " + unknown.length +
+        " unrecognized names/codes (ignored): " + esc(unknown.join(", ")) : "");
+    }
+    $("parseStatus").textContent = "";
+    $("runBtn").disabled = false;
+  }
+
+  const drop = $("drop");
+  drop.addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", e => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { try { parseInput(rd.result, f.name); } catch (err) { $("parseStatus").textContent = err.message; $("parseStatus").className = "status err"; } };
+    rd.readAsText(f);
+  });
+  for (const ev of ["dragover", "dragenter"]) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hover"); });
+  for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hover"); });
+  drop.addEventListener("drop", e => {
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { try { parseInput(rd.result, f.name); } catch (err) { $("parseStatus").textContent = err.message; $("parseStatus").className = "status err"; } };
+    rd.readAsText(f);
+  });
+  $("mode").addEventListener("change", () => {
+    const ora = currentMode() === "ora";
+    $("dropHint").textContent = ora ?
+      "or click to browse — one nutrient code or name per line" :
+      "or click to browse — three columns: nutrient name or code, coefficient (beta), p-value";
+    $("pasteArea").placeholder = ora ?
+      "Docosahexaenoic acid (DHA, n-3)\nSELE\nFIBE\n..." :
+      "DHA  0.42  0.003\nSELE  -0.31  0.118\nFIBE  0.12  0.452\n...";
+    document.querySelector("#pasteArea").previousElementSibling.innerHTML = ora ?
+      "<b>Alternative:</b> paste nutrient codes or names here (one per line)" :
+      "<b>Alternative:</b> paste values here (one per line: name or code, coefficient beta, p-value)";
+    items = null; fileName = "";
+    $("fileInfo").textContent = "No file loaded.";
+    $("runBtn").disabled = true;
+    $("demoBtn").textContent = "Load example";
+    $("demoDlBtn").textContent = ora ? "Download example hit list" : "Download example .rnk";
+  });
+
+  // example ranking file in 3-column format (identifier, beta, p-value);
+  // beta = +/-1 encodes direction and p is chosen so r matches the example exactly
+  function demo3colText() {
+    return NSEA_DATA.demo.data.map(d => {
+      const code = Array.isArray(d.code) ? d.code[0] : d.code;
+      const score = Array.isArray(d.score) ? d.score[0] : d.score;
+      const beta = score < 0 ? -1 : 1;
+      const p = Math.pow(10, -Math.abs(score));
+      return code + "\t" + beta + "\t" + p.toPrecision(12);
+    }).join("\n");
+  }
+  // example hit list in the same 3-column format (identifier, beta, p-value);
+  // over-representation mode uses only the identifiers, so neutral placeholder
+  // values (1, 0.05) are shown here
+  function demo3colHitsText() {
+    return NSEA_DATA.demo_hits.data.map(c => {
+      const code = Array.isArray(c) ? c[0] : c;
+      return code + "\t1\t0.05";
+    }).join("\n");
+  }
+  $("demoBtn").addEventListener("click", () => {
+    try {
+      if (currentMode() === "ora") {
+        parseInput(demo3colHitsText(), NSEA_DATA.demo_hits.name);
+      } else {
+        parseInput(demo3colText(), NSEA_DATA.demo.name);
+      }
+    } catch (err) { $("parseStatus").textContent = err.message; $("parseStatus").className = "status err"; }
+  });
+  $("demoDlBtn").addEventListener("click", () => {
+    let txt, name;
+    if (currentMode() === "ora") {
+      txt = demo3colHitsText(); name = "NSEA_example_hitlist.txt";
+    } else {
+      txt = demo3colText(); name = "NSEA_example.rnk";
+    }
+    const blob = new Blob([txt], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+  });
+  $("pasteBtn").addEventListener("click", () => {
+    const txt = $("pasteArea").value;
+    if (!txt.trim()) { $("parseStatus").textContent = "Paste some values first."; $("parseStatus").className = "status err"; return; }
+    try { parseInput(txt, "pasted values"); }
+    catch (err) { $("parseStatus").textContent = err.message; $("parseStatus").className = "status err"; }
+  });
+
+
+
+  // ---- run ----
+  $("runBtn").addEventListener("click", () => {
+    if (!items) return;
+    $("runStatus").textContent = "Running " + (+$("nperm").value).toLocaleString() + " permutations...";
+    setTimeout(() => {
+      try {
+        if (currentMode() === "ora") {
+          lastRun = oraRun(items, sets, Object.keys(dict));
+        } else {
+          lastRun = nseaRun(items, sets, {
+            nperm: +$("nperm").value,
+            minSize: +$("minSize").value,
+            maxSize: +$("maxSize").value,
+            wpow: +$("wpow").value
+          });
+        }
+        lastRun.mode = currentMode();
+        renderResults();
+        $("runStatus").textContent = "Done.";
+      } catch (err) { $("runStatus").textContent = "Error: " + err.message; $("runStatus").className = "status err"; }
+    }, 30);
+  });
+
+  // ---- results rendering ----
+  function fmt(x, d) { return isFinite(x) ? x.toFixed(d) : "NA"; }
+  function renderResults() {
+    const ora = lastRun.mode === "ora";
+    const res = lastRun.results;
+    $("resultsCard").classList.remove("hidden");
+    $("barCard").classList.remove("hidden");
+    const nSig = res.filter(r => r.FDR < 0.05).length;
+    $("summary").textContent = ora ?
+      "— " + res.length + " sets tested, " + nSig + " significant at FDR < 0.05; " +
+      lastRun.nHits + " of " + lastRun.nBackground + " background nutrients in hit list" :
+      "— " + res.length + " sets tested, " + nSig + " significant at FDR < 0.05";
+    const thead = $("resTable").querySelector("thead tr");
+    thead.innerHTML = ora ?
+      "<th data-k='set'>Nutrient set</th><th data-k='size'>Set size</th>" +
+      "<th data-k='hits'>Hits</th><th data-k='expected'>Expected</th>" +
+      "<th data-k='fold'>Fold enrichment</th><th data-k='p'>p</th><th data-k='FDR'>FDR</th>" :
+      "<th data-k='set'>Nutrient set</th><th data-k='size'>Size</th>" +
+      "<th data-k='ES'>ES</th><th data-k='NES'>NES</th>" +
+      "<th data-k='p'>p</th><th data-k='FDR'>FDR</th>" +
+      "<th data-k='le' style='text-align:left'>Leading-edge nutrients</th>";
+    const tb = $("resTable").querySelector("tbody");
+    tb.innerHTML = "";
+    selectedRow = null;
+    res.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      if (ora) {
+        tr.innerHTML =
+          "<td>" + esc(r.set) + "</td><td>" + r.size + "</td>" +
+          "<td>" + r.hits + "</td><td>" + r.expected.toFixed(2) + "</td>" +
+          "<td class='" + (r.FDR < 0.05 ? "sig" : "") + "'>" + r.fold.toFixed(2) + "x</td>" +
+          "<td>" + (r.p < 1e-4 ? r.p.toExponential(1) : fmt(r.p, 4)) + "</td>" +
+          "<td class='" + (r.FDR < 0.05 ? "sig" : "") + "'>" + fmt(r.FDR, 4) + "</td>";
+      } else {
+        tr.className = "clickable";
+        tr.innerHTML =
+          "<td>" + esc(r.set) + "</td><td>" + r.size + "</td>" +
+          "<td>" + fmt(r.ES, 4) + "</td>" +
+          "<td class='" + (r.NES >= 0 ? "pos" : "neg") + " " + (r.FDR < 0.05 ? "sig" : "") + "'>" + fmt(r.NES, 4) + "</td>" +
+          "<td>" + (r.p < 1e-4 ? r.p.toExponential(1) : fmt(r.p, 4)) + "</td>" +
+          "<td class='" + (r.FDR < 0.05 ? "sig" : "") + "'>" + fmt(r.FDR, 4) + "</td>" +
+          "<td class='le'>" + r.leadingEdge.map(c => { const n = codeName(c); return "<span title='" + esc(n || "") + "'>" + esc(c) + "</span>"; }).join(", ") + "</td>";
+        tr.addEventListener("click", () => {
+          tb.querySelectorAll("tr").forEach(x => x.classList.remove("selected"));
+          tr.classList.add("selected");
+          selectedRow = i;
+          drawEsPlot(r);
+          $("esCard").classList.remove("hidden");
+        });
+      }
+      tb.appendChild(tr);
+    });
+    if (!ora && res.length) {
+      tb.querySelector("tr").classList.add("selected"); selectedRow = 0;
+      drawEsPlot(res[0]); $("esCard").classList.remove("hidden");
+    } else if (ora) {
+      $("esCard").classList.add("hidden");
+    }
+    $("excludedInfo").textContent = lastRun.excluded.length ?
+      "Excluded sets: " + lastRun.excluded.map(e => e.set + " (" + e.size + ")").join(", ") + "." : "";
+    drawBarPlot();
+  }
+
+  // sortable table (delegated: thead is rebuilt per mode)
+  let sortKey = null, sortAsc = false;
+  document.querySelector("#resTable thead").addEventListener("click", (e) => {
+    const th = e.target.closest("th");
+    if (!th || !lastRun) return;
+    const k = th.dataset.k;
+    sortAsc = (sortKey === k) ? !sortAsc : (k === "set");
+    sortKey = k;
+    const res = lastRun.results.slice().sort((a, b) => {
+      let va = a[k], vb = b[k];
+      if (k === "le") { va = a.leadingEdge.join(","); vb = b.leadingEdge.join(","); }
+      return (va < vb ? -1 : va > vb ? 1 : 0) * (sortAsc ? 1 : -1);
+    });
+    lastRun.results = res;
+    renderResults();
+  });
+
+  // ---- plots (canvas) ----
+  const C = { ink: "#000000", blue: "#0C5449", orange: "#FF9400", grid: "#d8d2c4", txt: "#333" };
+  function setupCanvas(cv, wCss, hCss) {
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = wCss * dpr; cv.height = hCss * dpr;
+    cv.style.width = wCss + "px"; cv.style.height = hCss + "px";
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, wCss, hCss);
+    ctx.font = '12px "Liberation Sans", Arial, sans-serif';
+    return ctx;
+  }
+  function downloadCanvas(cv, name) {
+    const a = document.createElement("a");
+    a.href = cv.toDataURL("image/png");
+    a.download = name;
+    a.click();
+  }
+
+  function drawBarPlot() {
+    const ora = lastRun.mode === "ora";
+    const res = lastRun.results;
+    const W = Math.max(860, 240 + res.length * 34), H = 380, pad = { l: 70, r: 20, t: 30, b: 110 };
+    const ctx = setupCanvas($("barCanvas"), W, H);
+    const vals = res.map(r => ora ? r.fold : r.NES);
+    const vmax = Math.max(0.5, Math.max(...vals.map(Math.abs)) * 1.12);
+    const y0 = pad.t + (H - pad.t - pad.b) / 2, plotH = (H - pad.t - pad.b) / 2;
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(W - pad.r, y0); ctx.stroke();
+    for (const v of [-1, 0, 1, Math.round(vmax)]) {
+      if (Math.abs(v) > vmax) continue;
+      const y = y0 - v / vmax * plotH;
+      ctx.strokeStyle = v === 0 ? C.ink : C.grid;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+      ctx.fillStyle = C.txt; ctx.textAlign = "right"; ctx.fillText(v, pad.l - 6, y + 4);
+    }
+    const bw = (W - pad.l - pad.r) / res.length;
+    res.forEach((r, i) => {
+      const v = vals[i], h = Math.abs(v) / vmax * plotH;
+      const x = pad.l + i * bw + bw * 0.15, w = bw * 0.7;
+      ctx.fillStyle = (ora ? v >= 1 : v >= 0) ? C.orange : C.blue;
+      ctx.fillRect(x, v >= 0 ? y0 - h : y0, w, h);
+      if (r.FDR < 0.05) {
+        ctx.fillStyle = C.ink; ctx.textAlign = "center";
+        ctx.fillText("*", x + w / 2, v >= 0 ? y0 - h - 6 : y0 + h + 14);
+      }
+      ctx.save();
+      ctx.translate(x + w / 2, y0 + 8);
+      ctx.rotate(-Math.PI / 3);
+      ctx.textAlign = "right"; ctx.fillStyle = C.txt;
+      ctx.fillText(r.set, 0, 0);
+      ctx.restore();
+    });
+    ctx.fillStyle = C.txt; ctx.textAlign = "left";
+    ctx.fillText(ora ?
+      "Fold enrichment  (* FDR < 0.05; orange = over-represented, blue = under-represented)" :
+      "NES  (* FDR < 0.05; orange = positive, blue = negative)", pad.l, 16);
+  }
+
+  function drawEsPlot(r) {
+    const codes = lastRun.codes, N = codes.length;
+    const W = 860, H = 340, pad = { l: 70, r: 20, t: 24, b: 120 };
+    const ctx = setupCanvas($("esCanvas"), W, H);
+    const run = r.running;
+    let lo = Math.min(0, ...run), hi = Math.max(0, ...run);
+    const span = hi - lo || 1;
+    const x = i => pad.l + (N === 1 ? 0 : i / (N - 1)) * (W - pad.l - pad.r);
+    const y = v => pad.t + (hi - v) / span * (H - pad.t - pad.b);
+    // zero line
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, y(0)); ctx.lineTo(W - pad.r, y(0)); ctx.stroke();
+    // ES curve
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath();
+    run.forEach((v, i) => i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)));
+    ctx.stroke(); ctx.lineWidth = 1;
+    // leading edge marks
+    const inSet = new Set(sets[r.set]);
+    const leSet = new Set(r.leadingEdge);
+    const pk = run.reduce((best, v, i) => Math.abs(v) > Math.abs(run[best]) ? i : best, 0);
+    const from = r.ES >= 0 ? 0 : pk, to = r.ES >= 0 ? pk : N - 1;
+    for (let i = from; i <= to; i++) {
+      if (leSet.has(codes[i])) {
+        ctx.strokeStyle = C.green || "#75A025"; ctx.strokeStyle = "#75A025";
+        ctx.beginPath(); ctx.moveTo(x(i), y(run[i])); ctx.lineTo(x(i), y(0)); ctx.stroke();
+      }
+    }
+    // peak marker
+    ctx.fillStyle = "#FF9400";
+    ctx.beginPath(); ctx.arc(x(pk), y(run[pk]), 4, 0, 2 * Math.PI); ctx.fill();
+    // axes labels: a few nutrient codes
+    ctx.fillStyle = C.txt; ctx.textAlign = "right"; ctx.font = '11px "Liberation Sans", Arial, sans-serif';
+    ctx.fillText(hi.toFixed(2), pad.l - 6, pad.t + 8);
+    ctx.fillText(lo.toFixed(2), pad.l - 6, H - pad.b + 4);
+    ctx.fillText("0", pad.l - 6, y(0) + 4);
+    const step = Math.ceil(N / 16);
+    ctx.save();
+    for (let i = 0; i < N; i += step) {
+      ctx.translate(x(i), H - pad.b + 14); ctx.rotate(-Math.PI / 3);
+      ctx.textAlign = "right"; ctx.fillText(codes[i], 0, 0);
+      ctx.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+    }
+    ctx.restore();
+    ctx.font = '12px "Liberation Sans", Arial, sans-serif';
+    ctx.fillStyle = C.txt; ctx.textAlign = "left";
+    ctx.fillText("Nutrients ranked by signed statistic — green ticks: leading edge, orange dot: peak", pad.l, 16);
+    $("esSetName").textContent = r.set + " (NES " + fmt(r.NES, 3) + ", FDR " + fmt(r.FDR, 3) + ")";
+  }
+
+  $("barPngBtn").addEventListener("click", () => downloadCanvas($("barCanvas"), "NSEA_NES_barplot.png"));
+  $("esPngBtn").addEventListener("click", () => downloadCanvas($("esCanvas"), "NSEA_running_ES.png"));
+
+  // ---- CSV download ----
+  // guideline download: embedded Excel database
+  $("dlDbBtn").addEventListener("click", () => {
+    const byteChars = atob(NSEA_DB_XLSX_B64);
+    const bytes = new Uint8Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "nutrient_taxonomy_v2.xlsx";
+    a.click();
+  });
+
+  $("csvBtn").addEventListener("click", () => {
+    if (!lastRun) return;
+    let head, rows;
+    if (lastRun.mode === "ora") {
+      head = "nutrient_set,set_size,hits,expected,fold_enrichment,p_value,FDR_BH\n";
+      rows = lastRun.results.map(r =>
+        [r.set, r.size, r.hits, r.expected.toFixed(4), r.fold.toFixed(4),
+         r.p.toPrecision(6), r.FDR.toPrecision(6)].join(","));
+    } else {
+      head = "nutrient_set,size,ES,NES,p_value,FDR_BH,leading_edge\n";
+      rows = lastRun.results.map(r =>
+        [r.set, r.size, r.ES.toFixed(6), r.NES.toFixed(6), r.p.toPrecision(6), r.FDR.toPrecision(6),
+         '"' + r.leadingEdge.join(", ") + '"'].join(","));
+    }
+    const blob = new Blob([head + rows.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (fileName.replace(/\.[^.]*$/, "") || "nsea") + "_NSEA_results.csv";
+    a.click();
+  });
+})();
+
+</script>
+</body>
+</html>
